@@ -1,4 +1,16 @@
 {
+ "fruit": {
+  "cadence": "每天查，採果期每年大致相同",
+  "changed": "2026-12-24",
+  "checked": "2026-12-24",
+  "count": 20,
+  "desc": "水果採果期的官方來源網頁有沒有改（16 頁），和 5 個水果節主辦單位網頁上出現的日期",
+  "error": "",
+  "fails": 0,
+  "file": "fruit_watch.json",
+  "ok": true,
+  "sha": "ce57037519da"
+ },
  "fuji": {
   "cadence": "每天查，富士市每年一份",
   "changed": "2026-12-23",
@@ -117,7 +129,7 @@
   "fails": 0,
   "file": "snow_now.json",
   "ok": true,
-  "sha": "b927a7ff49bb"
+  "sha": "f7ede0798146"
  },
  "tw_holidays": {
   "cadence": "每天查，人事行政總處每年公布",
