@@ -466,8 +466,8 @@ MATSURI = [("sounkyo", "https://sounkyo.net/hyoubaku/", "氷瀑"), ("shikotsu", 
            ("nagasaki-lantern", "https://www.at-nagasaki.jp/festival/lantern", "ランタン"), ("hirosaki-yuki", "https://www.hirosaki-kanko.or.jp/", "弘前"), ("asahikawa-fuyu", "https://www.visit-hokkaido.jp/event/detail_11013.html", "冬まつり"),
            ("otaru-yukiakari", "http://yukiakarinomichi.org/", "雪あかり"), ("yokote-kamakura", "https://www.yokotekamakura.com/", "かまくら"), ("takayama-haru", "https://www.hidatakayama.or.jp/", "高山"),
            ("dontaku", "https://www.dontaku.fukunet.or.jp/", "どんたく"), ("sanja", "https://www.asakusajinja.jp/sanjamatsuri/", "三社祭"), ("kanda", "https://www.kandamyoujin.or.jp/kandamatsuri/", "神田祭"),
-           ("aoi", "https://www.kyokanko.or.jp/aoi/", "葵祭"), ("yamakasa", "https://www.hakatayamakasa.com/", "山笠"), ("gion", "https://www.kyokanko.or.jp/gion/", "祇園祭"),
-           ("tenjin-matsuri", "https://www.tenjinmatsuri.com/", "天神祭"), ("sansa", "https://sansaodori.jp/", "さんさ"), ("neputa", "https://www.hirosaki-kanko.or.jp/", "弘前"),
+           ("aoi", "https://ja.kyoto.travel/event/major/aoi/", "葵祭"), ("yamakasa", "https://www.hakatayamakasa.com/", "山笠"), ("gion", "https://ja.kyoto.travel/event/major/gion/", "祇園祭"),
+           ("tenjin-matsuri", "https://osakatemmangu.or.jp/saijireki/tjm", "天神祭"), ("sansa", "https://sansaodori.jp/", "さんさ"), ("neputa", "https://www.hirosaki-kanko.or.jp/", "弘前"),
            ("nebuta", "https://www.nebuta.jp/", "ねぶた"), ("kanto", "https://www.kantou.gr.jp/", "竿燈"), ("tachineputa", "https://www.tachineputa.jp/", "立佞武多"),
            ("hanagasa", "https://www.hanagasa.jp/", "花笠"), ("tanabata", "https://www.sendaitanabata.com/", "七夕"), ("yosakoi", "https://www.cciweb.or.jp/kochi/yosakoiweb/", "よさこい"),
            ("awaodori", "https://www.awaodorimirai.com/", "阿波おどり"), ("gujo", "http://www.gujohachiman.com/kanko/odori.html", "おどり"), ("gozan", "https://www.gozan-okuribi.com/", "送り火"),
@@ -476,7 +476,7 @@ MATSURI = [("sounkyo", "https://sounkyo.net/hyoubaku/", "氷瀑"), ("shikotsu", 
            ("karatsu", "https://www.karatsu-kankou.jp/", "唐津"), ("chichibu", "https://www.chichibu-matsuri.jp/", "秩父"), ("hwacheon", "https://www.narafestival.com/", "산천어"),
            ("jinhae", "https://www.changwon.go.kr/", "창원"), ("yeondeung", "https://www.llf.or.kr/", "연등"), ("boryeong", "https://www.mudfestival.or.kr/", "머드"),
            ("andong", "https://www.maskdance.com/", "탈춤"), ("jinju", "https://www.yudeung.com/", "유등")]
-_MNEXT = re.compile(r"\s*(?:[（(][^）)]{1,6}[）)])?\s*[~〜～\-–—]\s*(?:(\d{1,2})\s*[月월]\s*)?(\d{1,2})\s*[日일]")          # 「2月4日（木）～11日（木・祝）」「1月30日〜2月23日」的最後一天
+_MNEXT = re.compile(r"\s*(?:[（(][^）)]{1,6}[）)])?\s*(?:(?:[~〜～\-–—―－‐]|から)\s*(?:(?P<m>\d{1,2})\s*[月월]\s*)?(?P<d>\d{1,2})\s*[日일]|(?P<m2>\d{1,2})\s*[月월]\s*(?P<d2>\d{1,2})\s*[日일])")   # 期間的最後一天：「2月4日（木）～11日」「1月30日〜2月23日」，或中間沒有符號的「2月4日(木) 2月11日(木・祝)」
 _MNEXT2 = re.compile(r"\s*\.?\s*(?:[（(][^）)]{1,6}[）)])?\s*[~〜～\-–—]\s*(?:20\d\d\s*[./]\s*)?(\d{1,2})\s*[./]\s*(\d{1,2})(?![\d])")   # 「2027.01.09 ~ 01.31」「2027. 1. 9.(토) ~ 1. 31.」的最後一天
 
 
@@ -490,7 +490,8 @@ def matsuri_dates(text, years):
             n = (_MNEXT2 if i == 2 else _MNEXT).match(text, m.end())
             if not n: continue
             try:
-                out.add(dt.date(y, int(n.group(1) or mo), int(n.group(2))).isoformat())
+                g = n.groupdict() if i < 2 else dict(m=n.group(1), d=n.group(2))
+                out.add(dt.date(y, int(g.get("m") or g.get("m2") or mo), int(g.get("d") or g.get("d2"))).isoformat())
             except ValueError:
                 pass
     return sorted(out)
