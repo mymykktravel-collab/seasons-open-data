@@ -15,13 +15,13 @@
   "cadence": "每天查，採果期每年大致相同",
   "changed": "2026-12-24",
   "checked": "2026-12-24",
-  "count": 20,
+  "count": 19,
   "desc": "水果採果期的官方來源網頁有沒有改（16 頁），和 5 個水果節主辦單位網頁上出現的日期",
   "error": "",
   "fails": 0,
   "file": "fruit_watch.json",
   "ok": true,
-  "sha": "ce57037519da"
+  "sha": "5b2e0d79ef0d"
  },
  "fuji": {
   "cadence": "每天查，富士市每年一份",
@@ -119,6 +119,18 @@
   "ok": true,
   "sha": "f9d5477676dc"
  },
+ "probe": {
+  "cadence": "暫時",
+  "changed": "2026-12-24",
+  "checked": "2026-12-24",
+  "count": 19,
+  "desc": "暫時",
+  "error": "",
+  "fails": 0,
+  "file": "_probe.json",
+  "ok": true,
+  "sha": "57fdfc22798b"
+ },
  "rec_words": {
   "cadence": "每週查一次",
   "changed": "2026-12-24",
@@ -147,13 +159,13 @@
   "cadence": "每天查，氣象廳每小時更新",
   "changed": "2026-12-24",
   "checked": "2026-12-24",
-  "count": 108,
+  "count": 107,
   "desc": "全日本現在積雪深度與平年比",
   "error": "",
   "fails": 0,
   "file": "snow_now.json",
   "ok": true,
-  "sha": "9b5dacc303a5"
+  "sha": "1815030c4a59"
  },
  "tw_holidays": {
   "cadence": "每天查，人事行政總處每年公布",
