@@ -1,15 +1,27 @@
 {
+ "forecast": {
+  "cadence": "每天查，花季前每幾週發表一回",
+  "changed": "2026-12-24",
+  "checked": "2026-12-24",
+  "count": 14,
+  "desc": "今年的櫻花開花、滿開預測（日本気象株式会社新聞稿主表的城市；其他發表單位只記發表了沒）",
+  "error": "",
+  "fails": 0,
+  "file": "forecast.json",
+  "ok": true,
+  "sha": "67a889323581"
+ },
  "fruit": {
   "cadence": "每天查，採果期每年大致相同",
   "changed": "2026-12-24",
   "checked": "2026-12-24",
-  "count": 19,
+  "count": 20,
   "desc": "水果採果期的官方來源網頁有沒有改（16 頁），和 5 個水果節主辦單位網頁上出現的日期",
   "error": "",
   "fails": 0,
   "file": "fruit_watch.json",
   "ok": true,
-  "sha": "5b2e0d79ef0d"
+  "sha": "ce57037519da"
  },
  "fuji": {
   "cadence": "每天查，富士市每年一份",
@@ -33,7 +45,7 @@
   "fails": 0,
   "file": "hanabi_watch.json",
   "ok": true,
-  "sha": "18c80b83c475"
+  "sha": "c5dcaa08c807"
  },
  "jp_holidays": {
   "cadence": "每天查，內閣府每年更新",
@@ -75,13 +87,25 @@
   "cadence": "每天查，各主辦單位公布的時間不一樣",
   "changed": "2026-12-24",
   "checked": "2026-12-24",
-  "count": 35,
+  "count": 38,
   "desc": "祭典和節慶主辦單位網頁上出現的日期（日本 35 個、韓國 6 個）",
   "error": "",
   "fails": 0,
   "file": "matsuri_watch.json",
   "ok": true,
-  "sha": "ae4c5b37dc56"
+  "sha": "e082887aba31"
+ },
+ "outlook": {
+  "cadence": "每天查，1 個月預報每週四、3 個月預報每月發表",
+  "changed": "2026-12-24",
+  "checked": "2026-12-24",
+  "count": 14,
+  "desc": "氣象廳季節預報：氣溫和日本海側降雪量偏少、接近平年、偏多的機率",
+  "error": "",
+  "fails": 0,
+  "file": "outlook.json",
+  "ok": true,
+  "sha": "3b516027ff4a"
  },
  "pheno": {
   "cadence": "每天查，氣象廳每年更新一次",
