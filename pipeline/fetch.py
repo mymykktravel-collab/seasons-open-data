@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""四季旅遊哪天去：每天自動抓資料。只用 Python 標準函式庫，不呼叫任何 AI。
+"""四季旅遊哪天去：每天自動抓資料。只用 Python 標準函式庫（讀環球影城月曆圖另外要 Pillow），不呼叫任何 AI。
 
 用法：python3 fetch.py <輸出資料夾> [--only id,id] [--fixtures 資料夾] [--today YYYY-MM-DD]
 
@@ -207,6 +207,138 @@ def src_tdr(old, today):
             time.sleep(1.5)  # 慢慢抓，不給對方添麻煩
     need(seen >= 50, f"迪士尼只讀到 {seen} 天的票價")
     return out, seen
+
+
+# ---------- 4b. 日本環球影城 官方票價等級日曆（官網每個月一張圖，由程式讀圖上的字母，不用 AI） ----------
+# 官網頁面：https://www.usj.co.jp/web/ja/jp/tickets/buy/price-calendar
+# 圖是白底灰格線的月曆：標題列、星期列，接著每週兩列（日期、等級 A–F）。
+# 哪一格是哪一天由月曆本身決定（1 號星期幾），所以不用辨認日期數字，只要辨認等級字母。
+# 只存讀出來的字母，圖片本身不存、不轉載。
+USJ_IMG = "https://www.usj.co.jp/contentdata/usj/ja/jp/files/images/gds-images/usj-gds-tickets-buy-price-calendar-{m}-{y}-gallery-a.jpg"
+USJ_PAGE = "https://www.usj.co.jp/web/ja/jp/tickets/buy/price-calendar"
+USJ_MON = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"]
+
+
+def _spans(n, cnt, least, thick=12):
+    """連續達標的位置合成一段；太粗的不是格線（是有底色的區塊）。"""
+    out, s = [], -1
+    for k in range(n + 1):
+        on = k < n and cnt(k) >= least
+        if on and s < 0: s = k
+        if not on and s >= 0:
+            if k - s < thick: out.append((s, k - 1))
+            s = -1
+    return out
+
+
+def _glyph(B):
+    """一個字母的黑白點陣 → A–F。靠形狀特徵：封閉空白的數目、左邊是不是一整條直線、底部多寬。
+    兩個特徵互相矛盾就回傳 ?，整個月不採用。"""
+    h, w = len(B), len(B[0])
+    P = [[0] * (w + 2)] + [[0] + list(r) + [0] for r in B] + [[0] * (w + 2)]
+
+    def fill(sy, sx):
+        n, st = 0, [(sy, sx)]; P[sy][sx] = 2
+        while st:
+            y, x = st.pop(); n += 1
+            for yy, xx in ((y + 1, x), (y - 1, x), (y, x + 1), (y, x - 1)):
+                if 0 <= yy < h + 2 and 0 <= xx < w + 2 and P[yy][xx] == 0:
+                    P[yy][xx] = 2; st.append((yy, xx))
+        return n
+    fill(0, 0)
+    holes = sum(1 for y in range(1, h + 1) for x in range(1, w + 1) if P[y][x] == 0 and fill(y, x) >= 6)
+    left = sum(1 for r in B if r[0] or r[1]) / h                       # 最左邊兩排有墨的列數比例
+    tl = bool(B[0][0] or B[0][1] or B[1][0] or B[1][1])                # 左上角有沒有墨
+    stem, rnd = left >= 0.9 and tl, left <= 0.75 and not tl            # 左邊是直線／左邊是斜的或圓的
+    bb = max(2, round(h * 0.15))
+    xs = [x for r in B[h - bb:] for x in range(w) if r[x]]
+    bot = (max(xs) - min(xs) + 1) / w if xs else 0                      # 底部墨跡的寬度比例
+    if holes == 2 and stem: return "B"
+    if holes == 1: return "D" if stem else "A" if rnd else "?"
+    if holes == 0:
+        if rnd: return "C"
+        if stem: return "E" if bot >= 0.75 else "F" if bot <= 0.45 else "?"
+    return "?"
+
+
+def usj_read(raw, year, month):
+    """一張月曆圖 → 這個月每天的等級字串（長度＝當月天數）。任何地方對不上就丟錯誤。"""
+    from PIL import Image                                             # 只有這個資料源需要 Pillow
+    im = Image.open(io.BytesIO(raw)).convert("L")
+    W, H = im.size
+    need(W >= 1200 and H >= 500, f"圖片大小 {W}x{H} 不像月曆")
+    px = im.tobytes()
+    line = bytes(1 if v < 206 else 0 for v in range(256))              # 格線 192、標題底 221、星期底 238、白 255
+    ink = bytes(1 if v < 140 else 0 for v in range(256))               # 字 60
+    hl = _spans(H, lambda y: px[y * W:(y + 1) * W].translate(line).count(1), W * 0.25)
+    first = (dt.date(year, month, 1).weekday() + 1) % 7                # 星期日在第一欄
+    nd = ((dt.date(year + (month == 12), month % 12 + 1, 1)) - dt.date(year, month, 1)).days
+    weeks = (first + nd + 6) // 7
+    need(len(hl) == 3 + 2 * weeks, f"{year}-{month:02d} 橫格線 {len(hl)} 條，應該 {3 + 2 * weeks} 條")
+    y0, y1 = hl[2][1], hl[-1][0]
+    vl = _spans(W, lambda x: px[y0 * W + x:(y1 + 1) * W:W].translate(line).count(1), (y1 - y0) * 0.8)
+    need(len(vl) == 8, f"{year}-{month:02d} 直格線 {len(vl)} 條，應該 8 條")
+
+    def cell(r, k):
+        xa, xb, ya, yb = vl[k][1] + 4, vl[k + 1][0] - 4, hl[r][1] + 4, hl[r + 1][0] - 4
+        rows = [px[y * W + xa:y * W + xb + 1].translate(ink) for y in range(ya, yb + 1)]
+        ys = [i for i, r_ in enumerate(rows) if 1 in r_]
+        if sum(r_.count(1) for r_ in rows) < 20: return None
+        x0 = min(r_.index(1) for r_ in rows if 1 in r_); x1 = max(r_.rindex(1) for r_ in rows if 1 in r_)
+        return [list(r_[x0:x1 + 1]) for r_ in rows[ys[0]:ys[-1] + 1]]
+
+    out = ""
+    for w in range(weeks):
+        for k in range(7):
+            day = w * 7 + k - first + 1
+            dq, lq = cell(2 + 2 * w, k), cell(3 + 2 * w, k)
+            if not 1 <= day <= nd:
+                need(dq is None and lq is None, f"{year}-{month:02d} 月曆外的格子有字，圖和月份對不上")
+                continue
+            need(dq is not None and lq is not None, f"{year}-{month:02d}-{day:02d} 的格子是空的")
+            need(8 <= len(lq[0]) <= 40 and 12 <= len(lq) <= 40, f"{year}-{month:02d}-{day:02d} 的字大小 {len(lq[0])}x{len(lq)} 不對")
+            ch = _glyph(lq)
+            need(ch != "?", f"{year}-{month:02d}-{day:02d} 的等級認不出來")
+            out += ch
+    return out
+
+
+def src_usj(old, today):
+    out = dict(old or {}); out.setdefault("days", {}); out.setdefault("changes", []); out.setdefault("read", {})
+    got, errs = 0, []
+    for k in range(6):                                                 # 這個月起往後 6 個月，官網通常放 3 個月
+        y, m = today.year + (today.month - 1 + k) // 12, (today.month - 1 + k) % 12 + 1
+        url = USJ_IMG.format(m=USJ_MON[m - 1], y=y)
+        try:
+            if FIX:
+                raw = get_bytes(url)
+            else:
+                with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": UA}), timeout=60) as r:
+                    raw = r.read()
+        except Exception as e:                                         # 還沒公布的月份官網回 500
+            if k == 0: raise RuntimeError(f"這個月的月曆圖抓不到: {e}")
+            continue
+        if not raw or raw[:2] != b"\xff\xd8":                          # 不是 JPEG
+            need(k > 0, "這個月的月曆圖不是圖片")
+            continue
+        try:
+            s = usj_read(raw, y, m)
+        except Exception as e:
+            errs.append(str(e)[:120]); continue
+        for i, ch in enumerate(s):
+            iso = f"{y}-{m:02d}-{i + 1:02d}"
+            prev = out["days"].get(iso)
+            if prev and prev != ch: out["changes"].append([today.isoformat(), iso, prev, ch])   # 記下園方改等級
+            out["days"][iso] = ch
+        out["read"][f"{y}-{m:02d}"] = today.isoformat(); got += 1
+        time.sleep(1.5)
+    need(got >= 1, "一個月都沒讀成功：" + "；".join(errs))
+    keep = (today - dt.timedelta(days=45)).isoformat()                 # 過去的日子留 45 天就好
+    out["days"] = {d: v for d, v in sorted(out["days"].items()) if d >= keep}
+    out["read"] = {k: v for k, v in sorted(out["read"].items()) if k >= keep[:7]}
+    out["changes"] = out["changes"][-200:]
+    out.update(url=USJ_PAGE, checked=today.isoformat(), errors=errs)
+    return out, got
 
 
 # ---------- 5. 日本內閣府 國定假日 CSV（每年公布下一年） ----------
@@ -758,9 +890,10 @@ SOURCES = [  # id, 檔名, 函式, 多久查一次, 說明
     ("fruit", "fruit_watch.json", src_fruit, "每天查，採果期每年大致相同", "水果採果期的官方來源網頁有沒有改（16 頁），和 5 個水果節主辦單位網頁上出現的日期"),
     ("forecast", "forecast.json", src_forecast, "每天查，花季前每幾週發表一回", "今年的櫻花開花、滿開預測（日本気象株式会社新聞稿主表的城市；其他發表單位只記發表了沒）"),
     ("outlook", "outlook.json", src_outlook, "每天查，1 個月預報每週四、3 個月預報每月發表", "氣象廳季節預報：氣溫和日本海側降雪量偏少、接近平年、偏多的機率"),
+    ("usj", "usj.json", src_usj, "每天查，園方通常每個月公布新的一個月", "日本環球影城官方票價等級日曆（讀官網月曆圖上的 A–F，約 3 個月）"),
     ("rec_words", "rec_words.json", src_rec_words, "每週查一次", "推薦連結的搜尋字：Klook、Trip.com 搜尋結果夠不夠、對不對"),
 ]
-SOFT = {"rec_words", "kr_pheno", "hanabi", "matsuri", "fruit", "forecast", "outlook"}   # 不是網站的主要資料：連續失敗 10 天才報錯
+SOFT = {"rec_words", "kr_pheno", "hanabi", "matsuri", "fruit", "forecast", "outlook", "usj"}   # 不是網站的主要資料：連續失敗 10 天才報錯
 
 
 def main():

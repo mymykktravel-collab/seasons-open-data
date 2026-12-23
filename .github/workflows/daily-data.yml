@@ -16,6 +16,9 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+      - name: 裝讀圖工具（只有環球影城月曆用到，裝不起來就跳過那一項）
+        run: python3 -m pip install --quiet --user pillow
+        continue-on-error: true
       - name: 抓資料
         id: fetch
         run: python3 pipeline/fetch.py data/auto
