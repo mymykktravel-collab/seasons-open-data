@@ -914,57 +914,83 @@ def src_outlook(old, today):
 
 
 
-def src_probe(old, today):
-    """暫時用：看台灣幾個官方資料源的格式（確認後移除）。"""
+# ---------- 台灣（英文版、日文版用）：觀光署活動、氣象署氣候平均和颱風警報紀錄 ----------
+TW_EV = "https://media.taiwan.net.tw/XMLReleaseAll_public/v2.0/Zh_tw/Event-json.zip"   # 交通部觀光署「活動 - 觀光資訊資料庫」，每天更新，政府資料開放授權條款第 1 版
+TW_MM = "https://www.cwa.gov.tw/V8/C/C/Statistics/MonthlyMean/MOD/Taiwan_{}.html"        # 中央氣象署 氣候月平均（各測站 12 個月）
+TW_TY = "https://rdc28.cwa.gov.tw/TDB/public/warning_typhoon_list/"                     # 中央氣象署 颱風資料庫「有發警報颱風列表」（1958 年起）
+
+
+def src_tw_events(old, today):
+    """觀光署自己登錄的活動（台灣觀光雙年曆的國際級、全國級活動）：名稱、起訖日、縣市、地點、官網。留最近 400 天內結束和之後的。"""
     import zipfile
-    out = {}
-    def tryit(k, f):
-        try: out[k] = f()
-        except Exception as e: out[k] = f"ERR {type(e).__name__}: {e}"[:300]
-    def ev():
-        b = get_bytes("https://media.taiwan.net.tw/XMLReleaseAll_public/v2.0/Zh_tw/Event-json.zip", tries=1)
-        z = zipfile.ZipFile(io.BytesIO(b)); rows = json.loads(z.read("EventList.json").decode("utf-8-sig"))["Events"]
-        o = {}
-        for nm in ("2027 台灣燈會", "2027 臺灣國際熱氣球嘉年華", "2027武陵農場櫻花季", "2027臺中媽祖國際觀光文化節"):
-            r = next((r for r in rows if r.get("EventName") == nm), None)
-            if r: r = dict(r); r["Description"] = (r.get("Description") or "")[:200]; r.pop("Geometry", None); r["Images"] = len(r.get("Images") or [])
-            o[nm] = r
-        import collections
-        o["classes"] = collections.Counter(c for r in rows for c in (r.get("EventClasses") or [])).most_common(30)
-        o["orgs27"] = collections.Counter((r.get("Organizations") or [{}])[0].get("Name") for r in rows if str(r.get("StartDateTime"))[:4] == "2027").most_common(40)
-        o["sp27"] = sum(1 for r in rows if str(r.get("EventName")).startswith("2027 ")); o["status"] = collections.Counter(r.get("EventStatus") for r in rows).most_common()
-        o["tags"] = collections.Counter(t if isinstance(t, str) else json.dumps(t, ensure_ascii=False) for r in rows for t in (r.get("Tags") or [])).most_common(40) if any("Tags" in r for r in rows) else None
-        return o
-    tryit("ev", ev)
-    def tdb():
-        body = urllib.parse.urlencode({"year": "all"}).encode()
-        req = urllib.request.Request("https://rdc28.cwa.gov.tw/TDB/public/warning_typhoon_list/get_warning_typhoon", data=body, headers={"User-Agent": UA, "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8", "X-Requested-With": "XMLHttpRequest", "Accept": "application/json, text/javascript, */*; q=0.01", "Referer": "https://rdc28.cwa.gov.tw/TDB/public/warning_typhoon_list/"})
-        with urllib.request.urlopen(req, timeout=60) as r:
-            raw = r.read(); o = dict(status=r.status, ctype=r.headers.get("Content-Type"), enc=r.headers.get("Content-Encoding"), bytes=len(raw), head=repr(raw[:300]))
-        try:
-            if raw[:2] == b"\x1f\x8b": raw = gzip.decompress(raw)
-            rows = json.loads(raw.decode("utf-8-sig")); o.update(n=len(rows), keys=sorted(rows[0].keys()), first=rows[:2], last=rows[-2:])
-        except Exception as e: o["je"] = str(e)[:100]
-        return o
-    tryit("tdb", tdb)
-    def sc():
-        t = get("https://scidm.nchc.org.tw/dataset/best_wish8120", tries=1)
-        links = sorted(set(re.findall(r'href="([^"]*best_wish8120[^"]*)"', t)))[:30]
-        o = dict(links=links, ext=sorted(set(re.findall(r'href="(https?://[^"]*(?:moa|coa|afa)[^"]*)"', t)))[:10])
-        rs = [x for x in links if "/resource/" in x]
-        if rs:
-            u = rs[0] if rs[0].startswith("http") else "https://scidm.nchc.org.tw" + rs[0]
-            t2 = get(u, tries=1); o["res"] = u; o["dl"] = sorted(set(re.findall(r'href="([^"]*download[^"]*)"', t2)))[:10]
-            for x in o["dl"]:
-                if "/download/" in x:
-                    raw = get_bytes(x if x.startswith("http") else "https://scidm.nchc.org.tw" + x, tries=1); o["bytes"] = len(raw or b""); o["head"] = (raw or b"")[:1500].decode("utf-8", "replace"); break
-        return o
-    tryit("scidm", sc)
-    return out, len(out)
+    b = get_bytes(TW_EV); need(b, "活動檔抓不到")
+    d = json.loads(zipfile.ZipFile(io.BytesIO(b)).read("EventList.json").decode("utf-8-sig"))
+    lo, rows, ok = (today - dt.timedelta(days=400)).isoformat(), [], re.compile(r"\d{4}-\d\d-\d\d").fullmatch
+    for r in d["Events"]:
+        if not str(r.get("EventID", "")).startswith("Event_A15010000H_"): continue
+        s, e = str(r.get("StartDateTime") or "")[:10], str(r.get("EndDateTime") or "")[:10]
+        if not ok(s) or not ok(e) or e < s or e < lo: continue
+        pa = r.get("PostalAddress") or {}
+        rows.append([r["EventID"].rsplit("_", 1)[1], re.sub(r"\s+", " ", str(r.get("EventName") or "")).strip(), s, e, pa.get("City") or "", pa.get("Town") or "", re.sub(r"\s+", " ", pa.get("StreetAddress") or "")[:60],
+                     (r.get("WebsiteURL") or "").strip(), round(float(r.get("PositionLat") or 0), 4), round(float(r.get("PositionLon") or 0), 4), r.get("EventStatus") or ""])
+    need(len(rows) >= 60, f"活動只有 {len(rows)} 筆")
+    need(sum(1 for x in rows if x[3] >= today.isoformat()) >= 20, "今天以後的活動不到 20 筆")
+    need(all(x[1] for x in rows), "有活動沒有名稱")
+    rows.sort(key=lambda x: (x[2], x[3], x[1]))
+    return dict(source=TW_EV, cols=["id", "name", "start", "end", "city", "town", "place", "url", "lat", "lon", "status"], events=rows), len(rows)
+
+
+def src_tw_climate(old, today):
+    """氣象署氣候月平均：平均氣溫、最高、最低、降水量、降水日數（>=0.1mm）。每個測站 12 個月，統計期間照網頁寫的。"""
+    items = dict(tx="t", meantxmax="hi", meantxmin="lo", precp="rain", precpday="rd"); st, period = {}, set()
+    for it, key in items.items():
+        t = get(TW_MM.format(it)); n = 0
+        for m in re.finditer(r"<tr[^>]*>\s*<th[^>]*>\s*([^<]+?)\s*</th>(.*?)</tr>", t, re.S):
+            v = dict(re.findall(r'headers="m(\d+)"[^>]*>\s*([-\d.]+)\s*<', m.group(2))); per = re.search(r'headers="period"[^>]*>\s*([^<]+?)\s*<', m.group(2))
+            if len(v) != 12: continue
+            st.setdefault(m.group(1), {})[key] = [float(v[str(i)]) for i in range(12)]; n += 1
+            st[m.group(1)].setdefault("p", {})[key] = per.group(1) if per else ""
+            if per: period.add(per.group(1))
+        need(n >= 20, f"{it} 只讀到 {n} 個測站")
+    full = {k: v for k, v in st.items() if all(x in v for x in items.values())}
+    for k in ("臺北", "臺中", "高雄", "花蓮", "臺東", "恆春", "阿里山", "日月潭", "臺南"):
+        need(k in full, f"少了測站 {k}")
+    tp = full["臺北"]; need(26 <= tp["t"][6] <= 32 and 12 <= tp["t"][0] <= 20 and tp["rain"][5] > tp["rain"][0], "臺北的數字不合理")
+    need(all(-10 <= x <= 40 for v in full.values() for x in v["t"]), "有不合理的氣溫")
+    return dict(source="https://www.cwa.gov.tw/V8/C/C/Statistics/monthlymean.html", periods=sorted(period), stations=full), len(full)
+
+
+def src_tw_typhoon(old, today):
+    """氣象署有發警報的颱風：最近 30 個完整年，照海上警報發布的月份數幾個；其中氣象署有給侵臺路徑分類的另外數。"""
+    req = urllib.request.Request(TW_TY + "get_warning_typhoon", data=urllib.parse.urlencode({"year": "all"}).encode(),
+                                 headers={"User-Agent": UA, "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8", "X-Requested-With": "XMLHttpRequest", "Accept": "application/json", "Referer": TW_TY})
+    if FIX: raw = (FIX / "tw_typhoon.json").read_bytes()
+    else:
+        with urllib.request.urlopen(req, timeout=60) as r: raw = r.read()
+    rows = json.loads(raw.decode("utf-8-sig")); need(len(rows) >= 400, f"只有 {len(rows)} 筆")
+    y1 = today.year - 1; y0 = y1 - 29; fmt = "%Y-%m-%d %H:%M:%S"
+    mon = {m: [0, 0, 0.0] for m in range(1, 13)}; per_year = {y: 0 for y in range(y0, y1 + 1)}; recent = []
+    for r in rows:
+        try: a = dt.datetime.strptime(r["sea_start_datetime"], fmt); b = dt.datetime.strptime(r["sea_end_datetime"], fmt)
+        except Exception: continue
+        hit = bool(str(r.get("official_path_category") or "").strip())
+        if a.year >= today.year - 3: recent.append([r["id"], r.get("eng_name") or "", r.get("cht_name") or "", a.strftime("%Y-%m-%d"), b.strftime("%Y-%m-%d"), r.get("max_intensity") or "", str(r.get("official_path_category") or "")])
+        if not (y0 <= a.year <= y1): continue
+        mon[a.month][0] += 1; mon[a.month][1] += hit; mon[a.month][2] += max(0.0, (b - a).total_seconds() / 86400); per_year[a.year] += 1
+    tot = sum(v[0] for v in mon.values()); need(90 <= tot <= 300, f"30 年共 {tot} 個，不合理")
+    need(mon[8][0] > mon[1][0] and mon[8][0] + mon[9][0] + mon[7][0] >= tot * 0.5, "月份分布不合理")
+    recent.sort(reverse=True)
+    return dict(source=TW_TY, years=[y0, y1], total=tot, months={str(m): [v[0], v[1], round(v[2], 1)] for m, v in mon.items()}, per_year=per_year, recent=recent[:12]), tot
+
+
+def src_tw_fruit(old, today):
+    """農糧署「每月盛產農產品產地」資料集有沒有更新（政府資料開放平臺的資料集資訊）。資料本身的主機常連不上，這裡只記更新日期。"""
+    t = json.loads(get("https://data.gov.tw/api/v2/rest/dataset/8120"))["result"]
+    need(t.get("title") and t.get("modifiedDate"), "資料集資訊不完整")
+    return dict(source="https://data.gov.tw/dataset/8120", title=t["title"], modified=t["modifiedDate"], urls=[x.get("resourceDownloadUrl") for x in t.get("distribution", [])][:4]), 1
 
 
 SOURCES = [  # id, 檔名, 函式, 多久查一次, 說明
-    ("probe", "_probe.json", src_probe, "暫時", "暫時"),
     ("pheno", "pheno.json", src_pheno, "每天查，氣象廳每年更新一次", "櫻花、楓葉、銀杏、梅、紫陽花、芒草歷年日期"),
     ("season", "season_sakura.json", src_season, "每天查，花季期間每天有新觀測", "今年櫻花開花與滿開觀測"),
     ("snow", "snow_now.json", src_snow, "每天查，氣象廳每小時更新", "全日本現在積雪深度與平年比"),
@@ -979,9 +1005,13 @@ SOURCES = [  # id, 檔名, 函式, 多久查一次, 說明
     ("forecast", "forecast.json", src_forecast, "每天查，花季前每幾週發表一回", "今年的櫻花開花、滿開預測（日本気象株式会社新聞稿主表的城市；其他發表單位只記發表了沒）"),
     ("outlook", "outlook.json", src_outlook, "每天查，1 個月預報每週四、3 個月預報每月發表", "氣象廳季節預報：氣溫和日本海側降雪量偏少、接近平年、偏多的機率"),
     ("usj", "usj.json", src_usj, "每天查，園方通常每個月公布新的一個月", "日本環球影城官方票價等級日曆（讀官網月曆圖上的 A–F，約 3 個月）"),
+    ("tw_events", "tw_events.json", src_tw_events, "每天查，觀光署每天更新", "台灣觀光雙年曆的國際級、全國級活動日期和地點（交通部觀光署活動資料）"),
+    ("tw_climate", "tw_climate.json", src_tw_climate, "每天查，平均值約十年換一次", "台灣各測站的氣候月平均：氣溫、降水量、降水日數（中央氣象署）"),
+    ("tw_typhoon", "tw_typhoon.json", src_tw_typhoon, "每天查，有新的颱風警報才會變", "最近 30 年有發警報的颱風，照月份統計（中央氣象署颱風資料庫）"),
+    ("tw_fruit", "tw_fruit_watch.json", src_tw_fruit, "每天查，農糧署不定期更新", "農糧署「每月盛產農產品產地」資料集有沒有更新"),
     ("rec_words", "rec_words.json", src_rec_words, "每週查一次", "推薦連結的搜尋字：日本、韓國各城市，和雪季、煙火、祭典、水果頁用的字，在 Klook、Trip.com 搜尋結果夠不夠、對不對"),
 ]
-SOFT = {"rec_words", "kr_pheno", "hanabi", "matsuri", "fruit", "forecast", "outlook", "usj"}   # 不是網站的主要資料：連續失敗 10 天才報錯
+SOFT = {"rec_words", "kr_pheno", "hanabi", "matsuri", "fruit", "forecast", "outlook", "usj", "tw_events", "tw_climate", "tw_typhoon", "tw_fruit"}   # 不是網站的主要資料：連續失敗 10 天才報錯
 
 
 def main():

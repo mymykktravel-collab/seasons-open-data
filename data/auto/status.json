@@ -119,18 +119,6 @@
   "ok": true,
   "sha": "f9d5477676dc"
  },
- "probe": {
-  "cadence": "暫時",
-  "changed": "2026-12-24",
-  "checked": "2026-12-24",
-  "count": 3,
-  "desc": "暫時",
-  "error": "",
-  "fails": 0,
-  "file": "_probe.json",
-  "ok": true,
-  "sha": "58fe66a23d18"
- },
  "rec_words": {
   "cadence": "每週查一次",
   "changed": "2026-12-24",
