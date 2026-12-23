@@ -342,7 +342,7 @@ def src_rec_words(old, today):
         elif old and slug in old.get("klook", {}): kl[slug] = old["klook"][slug]     # 這一輪沒查完整，沿用上一輪
         try:
             n, texts = rec_trip(q0, slug)
-            tr[slug] = [n, sum(1 for t in texts if slug in t.lower()) or rec_hits(slug, name, texts), (texts[0][:60] if texts else "")]
+            tr[slug] = [n, (texts[0].split(" /")[0][:30] if texts else "")]     # Trip.com 的標題是景點名，沒辦法從字面判斷城市，只記筆數和第一筆
         except Exception as e:
             fail.append(f"trip {q0}: {type(e).__name__}")
             if old and slug in old.get("trip", {}): tr[slug] = old["trip"][slug]
@@ -351,7 +351,7 @@ def src_rec_words(old, today):
     ok = lambda v: v[0] >= REC_MIN and v[1] >= REC_HIT
     only = {s: "".join(k for k, _ in REC_THEME if not ok(r[k])) for s, r in kl.items()}
     warn = [f"klook {s} 只用城市名也不夠：{r['c'][0]} 筆、前 {REC_TOP} 筆有 {r['c'][1]} 筆是這個城市" for s, r in kl.items() if not ok(r["c"])]
-    warn += [f"trip {s}：{v[0]} 筆、前 {REC_TOP} 筆有 {v[1]} 筆是這個城市" for s, v in tr.items() if v[0] < REC_MIN or v[1] < 4]
+    warn += [f"trip {s}：只有 {v[0]} 筆" for s, v in tr.items() if v[0] < REC_MIN]
     return dict(checked=today.isoformat(), rule=f"至少 {REC_MIN} 筆，且前 {REC_TOP} 筆有 {REC_HIT} 筆是該城市，才用主題字", klook=kl, trip=tr,
                 city_only=dict(klook={s: v for s, v in only.items() if v}), warn=warn, failed=fail[:20]), len(kl)
 
