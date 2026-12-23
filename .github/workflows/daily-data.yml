@@ -21,7 +21,7 @@ jobs:
         continue-on-error: true
       - name: 抓資料
         id: fetch
-        run: python3 pipeline/fetch.py data/auto --only tw_events,tw_climate,tw_typhoon,tw_fruit
+        run: python3 pipeline/fetch.py data/auto
         continue-on-error: true
       - name: 存檔
         run: |
