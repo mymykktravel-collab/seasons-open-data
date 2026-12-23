@@ -123,13 +123,13 @@
   "cadence": "暫時",
   "changed": "2026-12-24",
   "checked": "2026-12-24",
-  "count": 19,
+  "count": 5,
   "desc": "暫時",
   "error": "",
   "fails": 0,
   "file": "_probe.json",
   "ok": true,
-  "sha": "57fdfc22798b"
+  "sha": "c900b4aafe8d"
  },
  "rec_words": {
   "cadence": "每週查一次",
