@@ -11,6 +11,18 @@
   "ok": true,
   "sha": "6445569bcd16"
  },
+ "hanabi": {
+  "cadence": "每天查，主辦單位通常春天公布",
+  "changed": "2026-12-23",
+  "checked": "2026-12-23",
+  "count": 11,
+  "desc": "煙火大會主辦單位網頁上出現的日期（日本 13 場、韓國 2 場）",
+  "error": "",
+  "fails": 0,
+  "file": "hanabi_watch.json",
+  "ok": true,
+  "sha": "5e90accf500b"
+ },
  "jp_holidays": {
   "cadence": "每天查，內閣府每年更新",
   "changed": "2026-12-23",
