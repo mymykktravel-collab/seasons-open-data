@@ -121,15 +121,15 @@
  },
  "rec_words": {
   "cadence": "每週查一次",
-  "changed": "2026-12-23",
+  "changed": "2026-12-24",
   "checked": "2026-12-24",
-  "count": 21,
-  "desc": "推薦連結的搜尋字：Klook、Trip.com 搜尋結果夠不夠、對不對",
+  "count": 25,
+  "desc": "推薦連結的搜尋字：日本、韓國各城市，和雪季、煙火、祭典、水果頁用的字，在 Klook、Trip.com 搜尋結果夠不夠、對不對",
   "error": "",
   "fails": 0,
   "file": "rec_words.json",
   "ok": true,
-  "sha": "63e3eec9fe4d"
+  "sha": "21304582a25a"
  },
  "season": {
   "cadence": "每天查，花季期間每天有新觀測",

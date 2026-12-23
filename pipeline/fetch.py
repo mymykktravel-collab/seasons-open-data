@@ -572,13 +572,15 @@ def src_hanabi(old, today):
 # 只讀公開的搜尋結果，一週一輪、每次間隔 1.2 秒。KKday 會擋機房連線，不在這裡查。
 REC_CITY = [("tokyo", "東京"), ("yokohama", "橫濱"), ("kyoto", "京都"), ("osaka", "大阪"), ("nara", "奈良"), ("kobe", "神戶"), ("nagoya", "名古屋"),
             ("kanazawa", "金澤"), ("nagano", "長野"), ("shizuoka", "靜岡"), ("niigata", "新潟"), ("sendai", "仙台"), ("aomori", "青森"), ("sapporo", "札幌"),
-            ("hakodate", "函館"), ("hiroshima", "廣島"), ("takamatsu", "高松"), ("matsuyama", "松山"), ("fukuoka", "福岡"), ("kumamoto", "熊本"), ("kagoshima", "鹿兒島")]
-REC_ALIAS = {"matsuyama": "愛媛 松山"}   # 只搜「松山」會出現台北松山
+            ("hakodate", "函館"), ("hiroshima", "廣島"), ("takamatsu", "高松"), ("matsuyama", "松山"), ("fukuoka", "福岡"), ("kumamoto", "熊本"), ("kagoshima", "鹿兒島"),
+            ("seoul", "首爾"), ("busan", "釜山"), ("daegu", "大邱"), ("jeju", "濟州")]   # 韓國四個城市（2026-12-24 加入）
+REC_ALIAS = {"matsuyama": "愛媛 松山", "jeju": "濟州島"}   # 只搜「松山」會出現台北松山
 REC_ALSO = {  # 標題出現這些字也算那個城市的商品（縣名和最有名的景點）
     "kyoto": ["嵐山", "伏見", "清水寺", "金閣寺"], "kobe": ["有馬", "六甲"], "nagoya": ["愛知"], "kanazawa": ["兼六園", "石川"],
     "nagano": ["輕井澤", "松本", "白馬", "上高地", "善光寺", "地獄谷", "戶隱"], "shizuoka": ["伊豆", "熱海", "濱松", "御殿場"], "niigata": ["越後", "佐渡", "湯澤", "苗場"],
     "sendai": ["松島", "宮城"], "aomori": ["弘前", "奧入瀨", "八甲田", "十和田"], "hiroshima": ["宮島", "嚴島"], "takamatsu": ["香川", "小豆島", "直島", "栗林"],
-    "matsuyama": ["愛媛", "道後"], "fukuoka": ["博多", "太宰府", "柳川", "糸島"], "kumamoto": ["阿蘇"], "kagoshima": ["櫻島", "指宿", "屋久島", "霧島"]}
+    "matsuyama": ["愛媛", "道後"], "fukuoka": ["博多", "太宰府", "柳川", "糸島"], "kumamoto": ["阿蘇"], "kagoshima": ["櫻島", "指宿", "屋久島", "霧島"],
+    "seoul": ["南怡島", "愛寶", "京畿", "景福宮", "明洞", "樂天世界"], "busan": ["海雲台", "甘川", "松島"], "daegu": ["八公山"], "jeju": ["城山", "牛島", "漢拏"]}
 REC_NOT = {"matsuyama": ["台北", "臺北", "台灣", "九份", "平溪"]}
 REC_THEME = [("s", "賞櫻"), ("k", "賞楓"), ("i", "銀杏")]
 REC_SAME = str.maketrans("横浜戸沢児広静竜嶋黒徳桜臺", "橫濱戶澤兒廣靜龍島黑德櫻台")   # 日文漢字和異體字先換成同一種寫法再比
@@ -739,9 +741,44 @@ def rec_trip(q, slug):
     return int(m.group(1).replace(",", "")) if m else 0, texts
 
 
+REC_X_MIN = 3      # 雪場、祭典、水果產地這種很專門的字：至少 3 筆才留（和人工整理時同一個標準）
+
+
+def _rec_extra(old, today, wf, sha):
+    """雪季、煙火、祭典、水果頁用到的搜尋字（清單由網站那邊產生，放在 rec_extra_words.json）：各搜一次，只記筆數。
+    筆數太少的字，網站會拿掉那個按鈕或改用出發城市的字。這一輪如果大半查不到或一下子很多字都沒結果，多半是平台改了格式，整輪不採用。"""
+    W = json.loads(wf.read_text(encoding="utf-8")); ox = (old or {}).get("extra") or {}
+    res, fail = {"klook": {}, "trip": {}}, []
+    for p, fn in (("klook", lambda q: rec_klook(q)[0]), ("trip", lambda q: rec_trip(q, "")[0])):
+        for q in W.get(p, []):
+            try:
+                res[p][q] = fn(q)
+            except Exception as e:
+                fail.append(f"{p} {q}: {type(e).__name__}")
+                if q in ox.get(p, {}): res[p][q] = ox[p][q]
+            time.sleep(1.2)
+    n, want = sum(len(v) for v in res.values()), sum(len(W.get(p, [])) for p in res)
+    bad = {p: sorted(q for q, t in v.items() if t < REC_X_MIN) for p, v in res.items()}
+    nb = sum(len(v) for v in bad.values())
+    if n < 0.7 * want or nb > 0.3 * max(n, 1):
+        return dict(ox, error=f"{today.isoformat()} 這一輪不採用：查到 {n}/{want} 個字，其中 {nb} 個筆數太少", failed=fail[:10])
+    return dict(checked=today.isoformat(), sha=sha, rule=f"至少 {REC_X_MIN} 筆才留", klook=res["klook"], trip=res["trip"], bad=bad, failed=fail[:10], error="")
+
+
 def src_rec_words(old, today):
-    if old and old.get("checked") and (today - dt.date.fromisoformat(old["checked"])).days < 7:
-        return old, len(old.get("klook", {}))     # 一週內查過就不重查
+    wf = pathlib.Path(__file__).parent / "rec_extra_words.json"
+    sha = hashlib.sha256(wf.read_bytes()).hexdigest()[:12] if wf.exists() else ""
+    week = lambda d: bool(d) and (today - dt.date.fromisoformat(d)).days < 7
+    fresh = bool(old) and week(old.get("checked")) and all(s in old.get("klook", {}) for s, _ in REC_CITY)     # 一週內查過、城市清單也沒變，就不重查
+    ox = (old or {}).get("extra") or {}
+    xfresh = not sha or (week(ox.get("checked")) and ox.get("sha") == sha)                                         # 搜尋字清單有改就馬上重查
+    out = old if fresh else _rec_city(old, today)
+    if not xfresh: out = dict(out, extra=_rec_extra(old, today, wf, sha))
+    elif ox: out = dict(out, extra=ox)
+    return out, len(out.get("klook", {}))
+
+
+def _rec_city(old, today):
     kl, tr, fail = {}, {}, []
     for slug, name in REC_CITY:
         q0 = REC_ALIAS.get(slug, name); row = {}
@@ -766,7 +803,7 @@ def src_rec_words(old, today):
     warn = [f"klook {s} 只用城市名也不夠：{r['c'][0]} 筆、前 {REC_TOP} 筆有 {r['c'][1]} 筆是這個城市" for s, r in kl.items() if not ok(r["c"])]
     warn += [f"trip {s}：只有 {v[0]} 筆" for s, v in tr.items() if v[0] < REC_MIN]
     return dict(checked=today.isoformat(), rule=f"至少 {REC_MIN} 筆，且前 {REC_TOP} 筆有 {REC_HIT} 筆是該城市，才用主題字", klook=kl, trip=tr,
-                city_only=dict(klook={s: v for s, v in only.items() if v}), warn=warn, failed=fail[:20]), len(kl)
+                city_only=dict(klook={s: v for s, v in only.items() if v}), warn=warn, failed=fail[:20])
 
 
 # 東京迪士尼官網不回應機房連線（2026-12-23 實測逾時），所以不放進每天的自動清單。
@@ -891,7 +928,7 @@ SOURCES = [  # id, 檔名, 函式, 多久查一次, 說明
     ("forecast", "forecast.json", src_forecast, "每天查，花季前每幾週發表一回", "今年的櫻花開花、滿開預測（日本気象株式会社新聞稿主表的城市；其他發表單位只記發表了沒）"),
     ("outlook", "outlook.json", src_outlook, "每天查，1 個月預報每週四、3 個月預報每月發表", "氣象廳季節預報：氣溫和日本海側降雪量偏少、接近平年、偏多的機率"),
     ("usj", "usj.json", src_usj, "每天查，園方通常每個月公布新的一個月", "日本環球影城官方票價等級日曆（讀官網月曆圖上的 A–F，約 3 個月）"),
-    ("rec_words", "rec_words.json", src_rec_words, "每週查一次", "推薦連結的搜尋字：Klook、Trip.com 搜尋結果夠不夠、對不對"),
+    ("rec_words", "rec_words.json", src_rec_words, "每週查一次", "推薦連結的搜尋字：日本、韓國各城市，和雪季、煙火、祭典、水果頁用的字，在 Klook、Trip.com 搜尋結果夠不夠、對不對"),
 ]
 SOFT = {"rec_words", "kr_pheno", "hanabi", "matsuri", "fruit", "forecast", "outlook", "usj"}   # 不是網站的主要資料：連續失敗 10 天才報錯
 
