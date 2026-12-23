@@ -709,7 +709,7 @@ def src_forecast(old, today):
             raw = get_page(url, 15); time.sleep(1)
             m = re.search(r"(?is)<title[^>]*>(.*?)</title>", raw); title = _cell(m.group(1)) if m else ""
             need(kw in title, f"標題沒有「{kw}」，可能不是原本那一頁")
-            y = max([int(v) for v in re.findall(r"(20\d\d)年", title)] or [0])
+            y = max([int(v) for v in re.findall(r"20\d\d", title)] or [0])      # 標題寫「【2026】」或「2026年」
             oth[slug] = dict(pub=pub, url=url, ok=True, error="", title=title[:80], year=y, seen=o.get("seen", today.isoformat()) if o.get("year") == y else today.isoformat())
         except Exception as e:
             oth[slug] = dict(pub=pub, url=url, ok=False, error=f"{type(e).__name__}: {e}"[:160], title=o.get("title", ""), year=o.get("year", 0), seen=o.get("seen", ""))
@@ -720,7 +720,7 @@ def src_forecast(old, today):
 # ───────── 氣象廳的季節預報（1 個月、3 個月）：氣溫和日本海側降雪量「偏少／接近平年／偏多」的機率 ─────────
 JMA_SEASON = "https://www.jma.go.jp/bosai/season/data/{}/010000.json"
 
-def jma_season(j):
+def jma_season(j, want):
     out = dict(report=j["reportDatetime"], start=j["targetDatetime"][:10], head=(j.get("headlineText") or "").strip()[:200], terms=[])
     for m in j.get("metInfos", []):
         t = dict(name=m.get("termName", ""), temp={}, snow={}, rain={})
@@ -732,14 +732,14 @@ def jma_season(j):
             t[k][x["areaCode"]] = dict(n=x.get("areaName", ""), p=v)
         out["terms"].append(t)
     need(out["terms"] and out["terms"][0]["temp"], "季節預報裡沒有氣溫的機率")
-    nx = [a.get("datetime", "") for a in j.get("additionalInfos", [])]
-    out["next"] = sorted(x for x in nx if x)[:2]
+    nx = [a.get("datetime", "") for a in j.get("additionalInfos", []) if want in a.get("target", "") and a.get("datetime", "") > j["reportDatetime"]]
+    out["next"] = min(nx) if nx else ""      # 這一種預報下一次發表的時間
     return out
 
 def src_outlook(old, today):
     out = {}
     for k in ("P1M", "P3M"):
-        out[k.lower()] = jma_season(json.loads(get(JMA_SEASON.format(k)))); time.sleep(1)
+        out[k.lower()] = jma_season(json.loads(get(JMA_SEASON.format(k))), "１か月" if k == "P1M" else "３か月"); time.sleep(1)
     need(out["p1m"]["report"][:4] >= str(today.year - 1), "1 個月預報的發表時間太舊")
     return out, sum(len(t["temp"]) + len(t["snow"]) for v in out.values() for t in v["terms"])
 
