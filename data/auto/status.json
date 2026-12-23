@@ -166,5 +166,17 @@
   "file": "holidays_tw.json",
   "ok": true,
   "sha": "042d01bdf3bc"
+ },
+ "usj": {
+  "cadence": "每天查，園方通常每個月公布新的一個月",
+  "changed": "2026-12-24",
+  "checked": "2026-12-24",
+  "count": 3,
+  "desc": "日本環球影城官方票價等級日曆（讀官網月曆圖上的 A–F，約 3 個月）",
+  "error": "",
+  "fails": 0,
+  "file": "usj.json",
+  "ok": true,
+  "sha": "0d4755e77dc4"
  }
 }
