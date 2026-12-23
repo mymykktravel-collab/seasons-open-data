@@ -923,47 +923,43 @@ def src_probe(old, today):
         except Exception as e: out[k] = f"ERR {type(e).__name__}: {e}"[:300]
     def ev():
         b = get_bytes("https://media.taiwan.net.tw/XMLReleaseAll_public/v2.0/Zh_tw/Event-json.zip", tries=1)
-        z = zipfile.ZipFile(io.BytesIO(b)); o = {}
-        o["schema"] = z.read("schema-EventList.csv").decode("utf-8-sig")[:900]
-        d = json.loads(z.read("EventList.json").decode("utf-8-sig"))
-        o["top"] = {k: (v if not isinstance(v, (list, dict)) else type(v).__name__ + str(len(v))) for k, v in d.items()} if isinstance(d, dict) else f"list{len(d)}"
-        rows = d
-        while isinstance(rows, dict):
-            k = next((k for k, v in rows.items() if isinstance(v, (list, dict))), None)
-            if k is None: break
-            rows = rows[k]
-        o["n"] = len(rows); o["keys"] = sorted({k for r in rows for k in r}); o["first"] = [json.dumps(r, ensure_ascii=False)[:1500] for r in rows[:2]]
-        st = lambda r: str(r.get("StartDateTime") or "")[:10]; en = lambda r: str(r.get("EndDateTime") or "")[:10]
-        y27 = [r for r in rows if "2027" in (st(r)[:4], en(r)[:4])]
-        o["n2027"] = len(y27); o["maxstart"] = max(st(r) for r in rows); o["minstart"] = min(st(r) for r in rows if st(r))
-        o["future"] = sum(1 for r in rows if en(r) >= today.isoformat())
-        o["s2027"] = [[r.get("EventName"), st(r), en(r)] for r in y27[:150]]
-        o["flower"] = [[r.get("EventName"), st(r), en(r)] for r in rows if re.search("花|櫻|桐|海芋|繡球|金針|杜鵑|楓|菊|梅", str(r.get("EventName")))][:120]
-        big = "燈會|天燈|蜂炮|熱氣球|花火|中元|媽祖|龍舟|跨年|馬拉松|溫泉|自行車|豐年|童玩|賞鳥|蝴蝶|鷹|風箏|米干|布袋戲|茶|管樂|書展|時裝|藝術|美食展|耶誕|鹽|神木|帆船|PASIWALI|月光"
-        o["big"] = [[r.get("EventName"), st(r), en(r)] for r in rows if re.search(big, str(r.get("EventName"))) and en(r) >= "2026-06-01"][:200]
+        z = zipfile.ZipFile(io.BytesIO(b)); rows = json.loads(z.read("EventList.json").decode("utf-8-sig"))["Events"]
+        o = {}
+        for nm in ("2027 台灣燈會", "2027 臺灣國際熱氣球嘉年華", "2027武陵農場櫻花季", "2027臺中媽祖國際觀光文化節"):
+            r = next((r for r in rows if r.get("EventName") == nm), None)
+            if r: r = dict(r); r["Description"] = (r.get("Description") or "")[:200]; r.pop("Geometry", None); r["Images"] = len(r.get("Images") or [])
+            o[nm] = r
+        import collections
+        o["classes"] = collections.Counter(c for r in rows for c in (r.get("EventClasses") or [])).most_common(30)
+        o["orgs27"] = collections.Counter((r.get("Organizations") or [{}])[0].get("Name") for r in rows if str(r.get("StartDateTime"))[:4] == "2027").most_common(40)
+        o["sp27"] = sum(1 for r in rows if str(r.get("EventName")).startswith("2027 ")); o["status"] = collections.Counter(r.get("EventStatus") for r in rows).most_common()
+        o["tags"] = collections.Counter(t if isinstance(t, str) else json.dumps(t, ensure_ascii=False) for r in rows for t in (r.get("Tags") or [])).most_common(40) if any("Tags" in r for r in rows) else None
         return o
     tryit("ev", ev)
-    for it in ("tx", "precp", "precpday"):
-        tryit("mm_" + it, lambda it=it: re.sub(r"\s+", " ", get(f"https://www.cwa.gov.tw/V8/C/C/Statistics/MonthlyMean/MOD/Taiwan_{it}.html", tries=1))[:2600])
-    tryit("mm_e_tx", lambda: re.sub(r"\s+", " ", get("https://www.cwa.gov.tw/V8/E/C/Statistics/MonthlyMean/MOD/Taiwan_tx.html", tries=1))[:5000])
     def tdb():
-        rows = json.loads(post("https://rdc28.cwa.gov.tw/TDB/public/warning_typhoon_list/get_warning_typhoon", {"year": "all"}, tries=1))
-        return dict(n=len(rows), keys=sorted(rows[0].keys()), first=rows[:2], last=rows[-2:])
+        body = urllib.parse.urlencode({"year": "all"}).encode()
+        req = urllib.request.Request("https://rdc28.cwa.gov.tw/TDB/public/warning_typhoon_list/get_warning_typhoon", data=body, headers={"User-Agent": UA, "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8", "X-Requested-With": "XMLHttpRequest", "Accept": "application/json, text/javascript, */*; q=0.01", "Referer": "https://rdc28.cwa.gov.tw/TDB/public/warning_typhoon_list/"})
+        with urllib.request.urlopen(req, timeout=60) as r:
+            raw = r.read(); o = dict(status=r.status, ctype=r.headers.get("Content-Type"), enc=r.headers.get("Content-Encoding"), bytes=len(raw), head=repr(raw[:300]))
+        try:
+            if raw[:2] == b"\x1f\x8b": raw = gzip.decompress(raw)
+            rows = json.loads(raw.decode("utf-8-sig")); o.update(n=len(rows), keys=sorted(rows[0].keys()), first=rows[:2], last=rows[-2:])
+        except Exception as e: o["je"] = str(e)[:100]
+        return o
     tryit("tdb", tdb)
     def sc():
         t = get("https://scidm.nchc.org.tw/dataset/best_wish8120", tries=1)
-        links = sorted(set(re.findall(r'href="([^"]*(?:download|resource)[^"]*)"', t)))[:20]
-        o = dict(len=len(t), links=links)
-        dl = [x for x in links if "download" in x]
-        if dl:
-            u = dl[0] if dl[0].startswith("http") else "https://scidm.nchc.org.tw" + dl[0]
-            raw = get_bytes(u, tries=1); o["dl"] = u; o["bytes"] = len(raw or b""); o["head"] = (raw or b"")[:1500].decode("utf-8", "replace")
+        links = sorted(set(re.findall(r'href="([^"]*best_wish8120[^"]*)"', t)))[:30]
+        o = dict(links=links, ext=sorted(set(re.findall(r'href="(https?://[^"]*(?:moa|coa|afa)[^"]*)"', t)))[:10])
+        rs = [x for x in links if "/resource/" in x]
+        if rs:
+            u = rs[0] if rs[0].startswith("http") else "https://scidm.nchc.org.tw" + rs[0]
+            t2 = get(u, tries=1); o["res"] = u; o["dl"] = sorted(set(re.findall(r'href="([^"]*download[^"]*)"', t2)))[:10]
+            for x in o["dl"]:
+                if "/download/" in x:
+                    raw = get_bytes(x if x.startswith("http") else "https://scidm.nchc.org.tw" + x, tries=1); o["bytes"] = len(raw or b""); o["head"] = (raw or b"")[:1500].decode("utf-8", "replace"); break
         return o
     tryit("scidm", sc)
-    def moa():
-        with urllib.request.urlopen(urllib.request.Request("https://data.moa.gov.tw/Service/OpenData/DataFileService.aspx?UnitId=061&IsTransData=1", headers={"User-Agent": UA}), timeout=90) as r:
-            return r.read()[:1500].decode("utf-8", "replace")
-    tryit("moa", moa)
     return out, len(out)
 
 
