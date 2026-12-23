@@ -35,6 +35,18 @@
   "ok": true,
   "sha": "b745942c9d88"
  },
+ "kr_pheno": {
+  "cadence": "花季每天查，其他月份每週查",
+  "changed": "2026-12-23",
+  "checked": "2026-12-23",
+  "count": 633,
+  "desc": "韓國首爾、釜山、大邱、濟州的櫻花、銀杏、楓葉歷年日期（韓國氣象廳）",
+  "error": "",
+  "fails": 0,
+  "file": "kr_pheno.json",
+  "ok": true,
+  "sha": "cb839286660a"
+ },
  "pheno": {
   "cadence": "每天查，氣象廳每年更新一次",
   "changed": "2026-12-23",
@@ -75,13 +87,13 @@
   "cadence": "每天查，氣象廳每小時更新",
   "changed": "2026-12-23",
   "checked": "2026-12-23",
-  "count": 111,
+  "count": 109,
   "desc": "全日本現在積雪深度與平年比",
   "error": "",
   "fails": 0,
   "file": "snow_now.json",
   "ok": true,
-  "sha": "15775164d71c"
+  "sha": "1860482dfeef"
  },
  "tw_holidays": {
   "cadence": "每天查，人事行政總處每年公布",
