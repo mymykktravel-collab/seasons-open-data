@@ -3,13 +3,13 @@
   "cadence": "每天查，採果期每年大致相同",
   "changed": "2026-12-24",
   "checked": "2026-12-24",
-  "count": 20,
+  "count": 19,
   "desc": "水果採果期的官方來源網頁有沒有改（16 頁），和 5 個水果節主辦單位網頁上出現的日期",
   "error": "",
   "fails": 0,
   "file": "fruit_watch.json",
   "ok": true,
-  "sha": "ce57037519da"
+  "sha": "5b2e0d79ef0d"
  },
  "fuji": {
   "cadence": "每天查，富士市每年一份",
@@ -25,7 +25,7 @@
  },
  "hanabi": {
   "cadence": "每天查，主辦單位通常春天公布",
-  "changed": "2026-12-23",
+  "changed": "2026-12-24",
   "checked": "2026-12-24",
   "count": 14,
   "desc": "煙火大會主辦單位網頁上出現的日期（日本 13 場、韓國 2 場）",
@@ -33,7 +33,7 @@
   "fails": 0,
   "file": "hanabi_watch.json",
   "ok": true,
-  "sha": "885a1ec6412c"
+  "sha": "18c80b83c475"
  },
  "jp_holidays": {
   "cadence": "每天查，內閣府每年更新",
@@ -75,13 +75,13 @@
   "cadence": "每天查，各主辦單位公布的時間不一樣",
   "changed": "2026-12-24",
   "checked": "2026-12-24",
-  "count": 38,
+  "count": 35,
   "desc": "祭典和節慶主辦單位網頁上出現的日期（日本 35 個、韓國 6 個）",
   "error": "",
   "fails": 0,
   "file": "matsuri_watch.json",
   "ok": true,
-  "sha": "e082887aba31"
+  "sha": "ae4c5b37dc56"
  },
  "pheno": {
   "cadence": "每天查，氣象廳每年更新一次",
