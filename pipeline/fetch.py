@@ -275,6 +275,87 @@ def src_fuji(old, today):
     return out, len(out)
 
 
+# ---------- 8. 推薦連結的搜尋字（每週查一次：城市加主題字搜得到東西嗎、搜到的是不是那個城市） ----------
+# 網站在查完日期後會放「京都賞櫻行程」這種連結，連到訂購平台的搜尋結果。平台商品跟著季節上下架，
+# 所以每週用同樣的字去搜一次：結果太少或搜到別的城市，那個城市那個主題就改成只用城市名搜。
+# 只讀公開的搜尋結果，一週一輪、每次間隔 1.2 秒。KKday 會擋機房連線，不在這裡查。
+REC_CITY = [("tokyo", "東京"), ("yokohama", "橫濱"), ("kyoto", "京都"), ("osaka", "大阪"), ("nara", "奈良"), ("kobe", "神戶"), ("nagoya", "名古屋"),
+            ("kanazawa", "金澤"), ("nagano", "長野"), ("shizuoka", "靜岡"), ("niigata", "新潟"), ("sendai", "仙台"), ("aomori", "青森"), ("sapporo", "札幌"),
+            ("hakodate", "函館"), ("hiroshima", "廣島"), ("takamatsu", "高松"), ("matsuyama", "松山"), ("fukuoka", "福岡"), ("kumamoto", "熊本"), ("kagoshima", "鹿兒島")]
+REC_ALIAS = {"matsuyama": "愛媛 松山"}   # 只搜「松山」會出現台北松山
+REC_ALSO = {  # 標題出現這些字也算那個城市的商品（縣名和最有名的景點）
+    "kyoto": ["嵐山", "伏見", "清水寺", "金閣寺"], "kobe": ["有馬", "六甲"], "nagoya": ["愛知"], "kanazawa": ["兼六園", "石川"],
+    "nagano": ["輕井澤", "松本", "白馬", "上高地", "善光寺", "地獄谷", "戶隱"], "shizuoka": ["伊豆", "熱海", "濱松", "御殿場"], "niigata": ["越後", "佐渡", "湯澤", "苗場"],
+    "sendai": ["松島", "宮城"], "aomori": ["弘前", "奧入瀨", "八甲田", "十和田"], "hiroshima": ["宮島", "嚴島"], "takamatsu": ["香川", "小豆島", "直島", "栗林"],
+    "matsuyama": ["愛媛", "道後"], "fukuoka": ["博多", "太宰府", "柳川", "糸島"], "kumamoto": ["阿蘇"], "kagoshima": ["櫻島", "指宿", "屋久島", "霧島"]}
+REC_NOT = {"matsuyama": ["台北", "臺北", "台灣", "九份", "平溪"]}
+REC_THEME = [("s", "賞櫻"), ("k", "賞楓"), ("i", "銀杏")]
+REC_SAME = str.maketrans("横浜戸沢児広静竜嶋黒徳桜臺", "橫濱戶澤兒廣靜龍島黑德櫻台")   # 日文漢字和異體字先換成同一種寫法再比
+REC_MIN, REC_HIT, REC_TOP = 8, 7, 12      # 至少 8 筆結果，而且前 12 筆裡至少 7 筆是那個城市的
+
+
+def get_zh(url):
+    req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept-Language": "zh-TW,zh;q=0.9", "Accept": "text/html,application/json;q=0.9,*/*;q=0.5"})
+    with urllib.request.urlopen(req, timeout=40) as r:
+        return r.read().decode("utf-8", errors="replace")
+
+
+def rec_hits(slug, name, texts):
+    words = [w.translate(REC_SAME) for w in [name] + REC_ALSO.get(slug, [])]
+    bad = REC_NOT.get(slug, [])
+    return sum(1 for t in (x.translate(REC_SAME) for x in texts) if any(w in t for w in words) and not any(b in t for b in bad))
+
+
+def rec_klook(q):
+    j = json.loads(get_zh("https://www.klook.com/v1/cardinfocenterservicesrv/search/platform/complete_search_v3?query=" + urllib.parse.quote(q) + f"&size={REC_TOP}&start=1&k_lang=zh_TW&k_currency=TWD"))
+    sr = j["result"]["search_result"]
+    rows = [(x.get("data") or {}) for x in (sr.get("data_list") or [])][:REC_TOP]
+    return int(sr.get("total") or 0), [((d.get("title_slot") or {}).get("title") or "") + " " + ((d.get("sub_title_slot") or {}).get("sub_title") or "") for d in rows]
+
+
+def rec_trip(q, slug):
+    h = get_zh("https://tw.trip.com/things-to-do/list?keyword=" + urllib.parse.quote(q))
+    m = re.search(r"找到\s*([\d,]+)\s*項", h)
+    cards = re.split(r'testID="all-all-\d+"', h)[1:REC_TOP + 1]
+    texts = []
+    for c in cards:
+        c = c[:6000]
+        t = re.search(r'Title_titleText[^"]*"[^>]*>(.*?)</', c, re.S)
+        a = re.search(r'href="https://tw\.trip\.com(/[^"?]*)', c)
+        texts.append(re.sub(r"<[^>]+>|\s+", " ", t.group(1)).strip() + " " + (a.group(1) if a else "") if t else (a.group(1) if a else ""))
+    return int(m.group(1).replace(",", "")) if m else 0, texts
+
+
+def src_rec_words(old, today):
+    if old and old.get("checked") and (today - dt.date.fromisoformat(old["checked"])).days < 7:
+        return old, len(old.get("klook", {}))     # 一週內查過就不重查
+    kl, tr, fail = {}, {}, []
+    for slug, name in REC_CITY:
+        q0 = REC_ALIAS.get(slug, name); row = {}
+        for key, q in [("c", q0)] + [(k, q0 + " " + w) for k, w in REC_THEME]:
+            try:
+                total, texts = rec_klook(q); row[key] = [total, rec_hits(slug, name, texts), (texts[0][:36] if texts else "")]
+            except Exception as e:
+                fail.append(f"klook {q}: {type(e).__name__}")
+            time.sleep(1.2)
+        if len(row) == 4: kl[slug] = row
+        elif old and slug in old.get("klook", {}): kl[slug] = old["klook"][slug]     # 這一輪沒查完整，沿用上一輪
+        try:
+            n, texts = rec_trip(q0, slug)
+            tr[slug] = [n, (texts[0].split(" /")[0][:30] if texts else "")]     # Trip.com 的標題是景點名，沒辦法從字面判斷城市，只記筆數和第一筆
+        except Exception as e:
+            fail.append(f"trip {q0}: {type(e).__name__}")
+            if old and slug in old.get("trip", {}): tr[slug] = old["trip"][slug]
+        time.sleep(1.2)
+    need(len(kl) >= 18, f"Klook 只查到 {len(kl)} 個城市：{fail[:3]}")
+    ok = lambda v: v[0] >= REC_MIN and v[1] >= REC_HIT
+    only = {s: "".join(k for k, _ in REC_THEME if not ok(r[k])) for s, r in kl.items()}
+    warn = [f"klook {s} 只用城市名也不夠：{r['c'][0]} 筆、前 {REC_TOP} 筆有 {r['c'][1]} 筆是這個城市" for s, r in kl.items() if not ok(r["c"])]
+    warn += [f"trip {s}：只有 {v[0]} 筆" for s, v in tr.items() if v[0] < REC_MIN]
+    return dict(checked=today.isoformat(), rule=f"至少 {REC_MIN} 筆，且前 {REC_TOP} 筆有 {REC_HIT} 筆是該城市，才用主題字", klook=kl, trip=tr,
+                city_only=dict(klook={s: v for s, v in only.items() if v}), warn=warn, failed=fail[:20]), len(kl)
+
+
 # 東京迪士尼官網不回應機房連線（2026-12-23 實測逾時），所以不放進每天的自動清單。
 # 要更新時在一般網路的電腦上跑：python3 fetch.py <輸出資料夾> --only tdr
 MANUAL = [("tdr", "tdr.json", src_tdr, "官網擋機房連線，改由一般網路更新", "東京迪士尼兩園每日票價與營業時間")]
@@ -287,7 +368,9 @@ SOURCES = [  # id, 檔名, 函式, 多久查一次, 說明
     ("tw_holidays", "holidays_tw.json", src_tw_holidays, "每天查，人事行政總處每年公布", "台灣辦公日曆表與連假"),
     ("kr_holidays", "holidays_kr.json", src_kr_holidays, "每天查，每年更新", "韓國公休日與連假"),
     ("fuji", "fuji.json", src_fuji, "每天查，富士市每年一份", "富士山能見度紀錄（偵測新年度檔案）"),
+    ("rec_words", "rec_words.json", src_rec_words, "每週查一次", "推薦連結的搜尋字：Klook、Trip.com 搜尋結果夠不夠、對不對"),
 ]
+SOFT = {"rec_words"}   # 不是網站的主要資料：連續失敗 10 天才報錯
 
 
 def main():
@@ -321,7 +404,7 @@ def main():
                 h.write_text("\n".join([x for x in prev if not x.startswith(today.isoformat())] + [line]) + "\n", encoding="utf-8")
         except Exception as e:
             s.update(ok=False, fails=s.get("fails", 0) + 1, error=f"{type(e).__name__}: {e}"[:300])
-            if s["fails"] >= 3: bad += 1
+            if s["fails"] >= (10 if sid in SOFT else 3): bad += 1
         print(sid, "OK" if s["ok"] else "保留舊檔", s.get("count", ""), s.get("error", ""))
     sp.write_text(json.dumps(status, ensure_ascii=False, indent=1, sort_keys=True), encoding="utf-8")
     sys.exit(1 if bad else 0)
