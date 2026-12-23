@@ -9,7 +9,7 @@
   "fails": 0,
   "file": "forecast.json",
   "ok": true,
-  "sha": "6ffb9e1a2fb2"
+  "sha": "67a889323581"
  },
  "fruit": {
   "cadence": "每天查，採果期每年大致相同",
@@ -105,7 +105,7 @@
   "fails": 0,
   "file": "outlook.json",
   "ok": true,
-  "sha": "9238968c9b31"
+  "sha": "3b516027ff4a"
  },
  "pheno": {
   "cadence": "每天查，氣象廳每年更新一次",
