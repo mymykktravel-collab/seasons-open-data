@@ -7,7 +7,7 @@
 檢查沒過就保留上一次的好檔，把原因寫進 status.json，網站照舊用舊資料。
 同一個資料源連續 3 天失敗，程式才回傳錯誤（GitHub 會寄信）。
 """
-import csv, datetime as dt, hashlib, html.parser, io, json, pathlib, re, sys, time, urllib.error, urllib.parse, urllib.request
+import csv, datetime as dt, gzip, hashlib, html.parser, io, json, pathlib, re, sys, time, urllib.error, urllib.parse, urllib.request
 
 UA = "Mozilla/5.0 (compatible; seasons-data-fetch/1.0)"
 JMA = "https://www.data.jma.go.jp"
@@ -366,7 +366,75 @@ def src_kr_pheno(old, today):
     return out, n
 
 
-# ---------- 10. 推薦連結的搜尋字（每週查一次：城市加主題字搜得到東西嗎、搜到的是不是那個城市） ----------
+# ---------- 10. 煙火大會：每天看主辦單位的網頁上有沒有出現今年、明年的日期 ----------
+# 煙火大會的日期是主辦單位公布的，通常春天才公布。這裡只記「網頁上出現了哪些日期」，不判斷哪一個才是舉辦日：
+# 網站那邊會拿它和往年的規則（固定幾月幾號、幾月最後一個星期六）比對，對得上才標成官方已公布。
+# 一場一天只讀一次首頁，讀不到就沿用上一次的紀錄。
+HANABI = [("makomanai", "https://www.makomanai-hanabi.com/", "花火"), ("tenjin", "https://osakatemmangu.or.jp/saijireki/tjm", "天神祭"), ("sumida", "https://www.sumidagawa-hanabi.com/", "隅田川"),
+          ("nagaoka", "https://nagaokamatsuri.com/", "長岡"), ("sendai", "https://sendai-tanabatahanabi.com/", "花火"), ("biwako", "https://www.biwako-visitors.jp/hanabi/", "花火"),
+          ("aomori", "https://www.nebuta.jp/", "ねぶた"), ("kanmon", "https://kanmon-hanabi.love/", "花火"), ("suwako", "https://suwako-hanabi.com/", "花火"),
+          ("omagari", "https://www.omagari-hanabi.com/", "花火"), ("atami", "https://www.ataminews.gr.jp/event/8/", "花火"), ("yodogawa", "https://www.yodohanabi.com/", "花火"),
+          ("tsuchiura", "https://www.tsuchiura-hanabi.jp/", "花火"), ("seoul", "https://www.hanwhafireworks.com/", "불꽃"), ("busan", "https://www.bfo.or.kr/", "불꽃")]
+_HD = [(re.compile(r"(20\d\d)\s*[年년]\s*(\d{1,2})\s*[月월]\s*(\d{1,2})\s*[日일]"), None),
+       (re.compile(r"令和\s*(\d{1,2})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日"), 2018),
+       (re.compile(r"(?<![\d.])(20\d\d)\s*[./-]\s*(\d{1,2})\s*[./-]\s*(\d{1,2})(?![\d])"), None)]
+_HNEXT = re.compile(r"\s*(?:[（(][^）)]{1,4}[）)])?\s*[・、,~〜～\-]\s*(\d{1,2})\s*[日일]")     # 「8月2日（月）・3日（火）」的第二天
+
+
+def get_page(url):
+    """讀一個網頁，照它自己宣告的編碼解讀（日本的老網站不少還是 Shift_JIS、EUC-JP）。"""
+    if FIX:
+        return get(url)
+    req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept-Language": "ja,ko;q=0.8,en;q=0.5"})
+    with urllib.request.urlopen(req, timeout=25) as r:
+        raw = r.read(); enc = r.headers.get_content_charset()
+    if raw[:2] == b"\x1f\x8b":     # 有些主機不管有沒有要求都回壓縮過的內容
+        raw = gzip.decompress(raw)
+    if not enc:
+        m = re.search(rb"charset=[\"']?([A-Za-z0-9_\-]+)", raw[:4000])
+        enc = m.group(1).decode("ascii") if m else "utf-8"
+    try:
+        return raw.decode(enc, errors="replace")
+    except LookupError:
+        return raw.decode("utf-8", errors="replace")
+
+
+def hanabi_dates(text, years):
+    out = set()
+    for rx, base in _HD:
+        for m in rx.finditer(text):
+            y, mo, d = int(m.group(1)) + (base or 0), int(m.group(2)), int(m.group(3))
+            days = [d]
+            n = _HNEXT.match(text, m.end()) if base is not None or rx is _HD[0][0] else None
+            if n: days.append(int(n.group(1)))
+            for dd in days:
+                try:
+                    if y in years: out.add(dt.date(y, mo, dd).isoformat())
+                except ValueError:
+                    pass
+    return sorted(out)
+
+
+def src_hanabi(old, today):
+    out = dict(old or {}); years = (today.year, today.year + 1); okn = 0
+    for slug, url, key in HANABI:
+        prev = out.get(slug, {})
+        try:
+            raw = get_page(url)
+            text = html.unescape(re.sub(r"<[^>]+>", " ", re.sub(r"(?is)<(script|style)[^>]*>.*?</\1>", " ", raw)))
+            need(key in text, "網頁上找不到關鍵字，可能不是原本那一頁")
+            found = hanabi_dates(text, years); seen = dict(prev.get("seen", {}))
+            for d in found: seen.setdefault(d, today.isoformat())
+            out[slug] = dict(url=url, ok=True, dates=found, seen={d: seen[d] for d in found}, error="")
+            okn += 1
+        except Exception as e:     # 讀不到：保留上一次看到的日期，只記錯誤
+            out[slug] = dict(url=url, ok=False, dates=prev.get("dates", []), seen=prev.get("seen", {}), error=f"{type(e).__name__}: {e}"[:120])
+        time.sleep(1)
+    need(okn >= 5, f"煙火大會的官方網頁只讀到 {okn} 個")
+    return out, okn
+
+
+# ---------- 11. 推薦連結的搜尋字（每週查一次：城市加主題字搜得到東西嗎、搜到的是不是那個城市） ----------
 # 網站在查完日期後會放「京都賞櫻行程」這種連結，連到訂購平台的搜尋結果。平台商品跟著季節上下架，
 # 所以每週用同樣的字去搜一次：結果太少或搜到別的城市，那個城市那個主題就改成只用城市名搜。
 # 只讀公開的搜尋結果，一週一輪、每次間隔 1.2 秒。KKday 會擋機房連線，不在這裡查。
@@ -460,9 +528,10 @@ SOURCES = [  # id, 檔名, 函式, 多久查一次, 說明
     ("kr_holidays", "holidays_kr.json", src_kr_holidays, "每天查，每年更新", "韓國公休日與連假"),
     ("fuji", "fuji.json", src_fuji, "每天查，富士市每年一份", "富士山能見度紀錄（偵測新年度檔案）"),
     ("kr_pheno", "kr_pheno.json", src_kr_pheno, "花季每天查，其他月份每週查", "韓國首爾、釜山、大邱、濟州的櫻花、銀杏、楓葉歷年日期（韓國氣象廳）"),
+    ("hanabi", "hanabi_watch.json", src_hanabi, "每天查，主辦單位通常春天公布", "煙火大會主辦單位網頁上出現的日期（日本 13 場、韓國 2 場）"),
     ("rec_words", "rec_words.json", src_rec_words, "每週查一次", "推薦連結的搜尋字：Klook、Trip.com 搜尋結果夠不夠、對不對"),
 ]
-SOFT = {"rec_words", "kr_pheno"}   # 不是網站的主要資料：連續失敗 10 天才報錯
+SOFT = {"rec_words", "kr_pheno", "hanabi"}   # 不是網站的主要資料：連續失敗 10 天才報錯
 
 
 def main():
