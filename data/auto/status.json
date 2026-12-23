@@ -2,7 +2,7 @@
  "fuji": {
   "cadence": "每天查，富士市每年一份",
   "changed": "2026-12-23",
-  "checked": "2026-12-23",
+  "checked": "2026-12-24",
   "count": 1,
   "desc": "富士山能見度紀錄（偵測新年度檔案）",
   "error": "",
@@ -14,7 +14,7 @@
  "hanabi": {
   "cadence": "每天查，主辦單位通常春天公布",
   "changed": "2026-12-23",
-  "checked": "2026-12-23",
+  "checked": "2026-12-24",
   "count": 14,
   "desc": "煙火大會主辦單位網頁上出現的日期（日本 13 場、韓國 2 場）",
   "error": "",
@@ -26,7 +26,7 @@
  "jp_holidays": {
   "cadence": "每天查，內閣府每年更新",
   "changed": "2026-12-23",
-  "checked": "2026-12-23",
+  "checked": "2026-12-24",
   "count": 1067,
   "desc": "日本國定假日",
   "error": "",
@@ -38,7 +38,7 @@
  "kr_holidays": {
   "cadence": "每天查，每年更新",
   "changed": "2026-12-23",
-  "checked": "2026-12-23",
+  "checked": "2026-12-24",
   "count": 35,
   "desc": "韓國公休日與連假",
   "error": "",
@@ -50,7 +50,7 @@
  "kr_pheno": {
   "cadence": "花季每天查，其他月份每週查",
   "changed": "2026-12-23",
-  "checked": "2026-12-23",
+  "checked": "2026-12-24",
   "count": 633,
   "desc": "韓國首爾、釜山、大邱、濟州的櫻花、銀杏、楓葉歷年日期（韓國氣象廳）",
   "error": "",
@@ -59,10 +59,22 @@
   "ok": true,
   "sha": "cb839286660a"
  },
+ "matsuri": {
+  "cadence": "每天查，各主辦單位公布的時間不一樣",
+  "changed": "2026-12-24",
+  "checked": "2026-12-24",
+  "count": 34,
+  "desc": "祭典和節慶主辦單位網頁上出現的日期（日本 35 個、韓國 6 個）",
+  "error": "",
+  "fails": 0,
+  "file": "matsuri_watch.json",
+  "ok": true,
+  "sha": "8d74e4f5d9b0"
+ },
  "pheno": {
   "cadence": "每天查，氣象廳每年更新一次",
   "changed": "2026-12-23",
-  "checked": "2026-12-23",
+  "checked": "2026-12-24",
   "count": 34292,
   "desc": "櫻花、楓葉、銀杏、梅、紫陽花、芒草歷年日期",
   "error": "",
@@ -74,7 +86,7 @@
  "rec_words": {
   "cadence": "每週查一次",
   "changed": "2026-12-23",
-  "checked": "2026-12-23",
+  "checked": "2026-12-24",
   "count": 21,
   "desc": "推薦連結的搜尋字：Klook、Trip.com 搜尋結果夠不夠、對不對",
   "error": "",
@@ -86,7 +98,7 @@
  "season": {
   "cadence": "每天查，花季期間每天有新觀測",
   "changed": "2026-12-23",
-  "checked": "2026-12-23",
+  "checked": "2026-12-24",
   "count": 0,
   "desc": "今年櫻花開花與滿開觀測",
   "error": "",
@@ -97,20 +109,20 @@
  },
  "snow": {
   "cadence": "每天查，氣象廳每小時更新",
-  "changed": "2026-12-23",
-  "checked": "2026-12-23",
-  "count": 109,
+  "changed": "2026-12-24",
+  "checked": "2026-12-24",
+  "count": 108,
   "desc": "全日本現在積雪深度與平年比",
   "error": "",
   "fails": 0,
   "file": "snow_now.json",
   "ok": true,
-  "sha": "1860482dfeef"
+  "sha": "b927a7ff49bb"
  },
  "tw_holidays": {
   "cadence": "每天查，人事行政總處每年公布",
   "changed": "2026-12-23",
-  "checked": "2026-12-23",
+  "checked": "2026-12-24",
   "count": 241,
   "desc": "台灣辦公日曆表與連假",
   "error": "",
