@@ -1,0 +1,86 @@
+{
+ "fuji": {
+  "cadence": "每天查，富士市每年一份",
+  "changed": "2026-12-23",
+  "checked": "2026-12-23",
+  "count": 1,
+  "desc": "富士山能見度紀錄（偵測新年度檔案）",
+  "error": "",
+  "fails": 0,
+  "file": "fuji.json",
+  "ok": true,
+  "sha": "6445569bcd16"
+ },
+ "jp_holidays": {
+  "cadence": "每天查，內閣府每年更新",
+  "changed": "2026-12-23",
+  "checked": "2026-12-23",
+  "count": 1067,
+  "desc": "日本國定假日",
+  "error": "",
+  "fails": 0,
+  "file": "holidays_jp.json",
+  "ok": true,
+  "sha": "314527caabdb"
+ },
+ "kr_holidays": {
+  "cadence": "每天查，每年更新",
+  "changed": "2026-12-23",
+  "checked": "2026-12-23",
+  "count": 35,
+  "desc": "韓國公休日與連假",
+  "error": "",
+  "fails": 0,
+  "file": "holidays_kr.json",
+  "ok": true,
+  "sha": "b745942c9d88"
+ },
+ "pheno": {
+  "cadence": "每天查，氣象廳每年更新一次",
+  "changed": "2026-12-23",
+  "checked": "2026-12-23",
+  "count": 34292,
+  "desc": "櫻花、楓葉、銀杏、梅、紫陽花、芒草歷年日期",
+  "error": "",
+  "fails": 0,
+  "file": "pheno.json",
+  "ok": true,
+  "sha": "f9d5477676dc"
+ },
+ "season": {
+  "cadence": "每天查，花季期間每天有新觀測",
+  "changed": "2026-12-23",
+  "checked": "2026-12-23",
+  "count": 0,
+  "desc": "今年櫻花開花與滿開觀測",
+  "error": "",
+  "fails": 0,
+  "file": "season_sakura.json",
+  "ok": true,
+  "sha": "55714fb71bd8"
+ },
+ "snow": {
+  "cadence": "每天查，氣象廳每小時更新",
+  "changed": "2026-12-23",
+  "checked": "2026-12-23",
+  "count": 113,
+  "desc": "全日本現在積雪深度與平年比",
+  "error": "",
+  "fails": 0,
+  "file": "snow_now.json",
+  "ok": true,
+  "sha": "36753cbdb4b6"
+ },
+ "tw_holidays": {
+  "cadence": "每天查，人事行政總處每年公布",
+  "changed": "2026-12-23",
+  "checked": "2026-12-23",
+  "count": 241,
+  "desc": "台灣辦公日曆表與連假",
+  "error": "",
+  "fails": 0,
+  "file": "holidays_tw.json",
+  "ok": true,
+  "sha": "042d01bdf3bc"
+ }
+}
