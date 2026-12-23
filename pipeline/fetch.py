@@ -920,24 +920,33 @@ TW_MM = "https://www.cwa.gov.tw/V8/C/C/Statistics/MonthlyMean/MOD/Taiwan_{}.html
 TW_TY = "https://rdc28.cwa.gov.tw/TDB/public/warning_typhoon_list/"                     # 中央氣象署 颱風資料庫「有發警報颱風列表」（1958 年起）
 
 
+TW_FLOWER = re.compile(r"櫻|桐花|海芋|繡球|金針|杜鵑|紫藤|梅花|賞梅|荷花|蓮花季|賞蓮|向日葵|菊花|芒花|落羽松|賞楓|楓葉|楓紅|花季|花海|花節|花祭|花毯|花彩|賞螢|螢火|螢饗|火金姑|蝴蝶|賞蝶|藍眼淚")
+
+
 def src_tw_events(old, today):
-    """觀光署自己登錄的活動（台灣觀光雙年曆的國際級、全國級活動）：名稱、起訖日、縣市、地點、官網。留最近 400 天內結束和之後的。"""
+    """觀光署活動資料：(c) 觀光署自己登錄的活動＝台灣觀光雙年曆的國際級、全國級活動；(f) 其他機關登錄、名稱是花季或自然季節的活動。
+    每筆：名稱、起訖日、縣市、地點、官網、登錄機關。留最近 400 天內結束和之後的。"""
     import zipfile
     b = get_bytes(TW_EV); need(b, "活動檔抓不到")
     d = json.loads(zipfile.ZipFile(io.BytesIO(b)).read("EventList.json").decode("utf-8-sig"))
-    lo, rows, ok = (today - dt.timedelta(days=400)).isoformat(), [], re.compile(r"\d{4}-\d\d-\d\d").fullmatch
+    lo, rows, ok, seen = (today - dt.timedelta(days=400)).isoformat(), [], re.compile(r"\d{4}-\d\d-\d\d").fullmatch, set()
     for r in d["Events"]:
-        if not str(r.get("EventID", "")).startswith("Event_A15010000H_"): continue
+        name = re.sub(r"\s+", " ", str(r.get("EventName") or "")).strip()
+        cal = str(r.get("EventID", "")).startswith("Event_A15010000H_")
+        if not name or not (cal or TW_FLOWER.search(name)): continue
         s, e = str(r.get("StartDateTime") or "")[:10], str(r.get("EndDateTime") or "")[:10]
-        if not ok(s) or not ok(e) or e < s or e < lo: continue
-        pa = r.get("PostalAddress") or {}
-        rows.append([r["EventID"].rsplit("_", 1)[1], re.sub(r"\s+", " ", str(r.get("EventName") or "")).strip(), s, e, pa.get("City") or "", pa.get("Town") or "", re.sub(r"\s+", " ", pa.get("StreetAddress") or "")[:60],
-                     (r.get("WebsiteURL") or "").strip(), round(float(r.get("PositionLat") or 0), 4), round(float(r.get("PositionLon") or 0), 4), r.get("EventStatus") or ""])
-    need(len(rows) >= 60, f"活動只有 {len(rows)} 筆")
-    need(sum(1 for x in rows if x[3] >= today.isoformat()) >= 20, "今天以後的活動不到 20 筆")
-    need(all(x[1] for x in rows), "有活動沒有名稱")
+        if not ok(s) or not ok(e) or e < s or e < lo or (dt.date.fromisoformat(e) - dt.date.fromisoformat(s)).days > 370: continue
+        pa = r.get("PostalAddress") or {}; org = ((r.get("Organizations") or [{}])[0] or {}).get("Name") or ""
+        key = (name, s, e)
+        if key in seen: continue
+        seen.add(key)
+        rows.append(["c" if cal else "f", name, s, e, pa.get("City") or "", pa.get("Town") or "", re.sub(r"\s+", " ", pa.get("StreetAddress") or "")[:60],
+                     (r.get("WebsiteURL") or "").strip(), round(float(r.get("PositionLat") or 0), 4), round(float(r.get("PositionLon") or 0), 4), org[:40]])
+    cal = [x for x in rows if x[0] == "c"]
+    need(len(cal) >= 60, f"觀光署登錄的活動只有 {len(cal)} 筆")
+    need(sum(1 for x in cal if x[3] >= today.isoformat()) >= 20, "今天以後的活動不到 20 筆")
     rows.sort(key=lambda x: (x[2], x[3], x[1]))
-    return dict(source=TW_EV, cols=["id", "name", "start", "end", "city", "town", "place", "url", "lat", "lon", "status"], events=rows), len(rows)
+    return dict(source=TW_EV, cols=["kind", "name", "start", "end", "city", "town", "place", "url", "lat", "lon", "org"], events=rows), len(rows)
 
 
 def src_tw_climate(old, today):
