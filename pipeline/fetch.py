@@ -73,6 +73,21 @@ def weekends(year):
     return out
 
 
+def post(url, form, tries=2):
+    if FIX:
+        return (FIX / re.sub(r"[^A-Za-z0-9_.]", "_", url.split("//", 1)[1])).read_bytes().decode("utf-8")
+    body, err = urllib.parse.urlencode(form).encode(), None
+    for i in range(tries):
+        try:
+            req = urllib.request.Request(url, data=body, headers={"User-Agent": UA, "Content-Type": "application/x-www-form-urlencoded", "Accept-Language": "ko,en;q=0.5"})
+            with urllib.request.urlopen(req, timeout=60) as r:
+                return r.read().decode("utf-8", errors="replace")
+        except Exception as e:
+            err = e
+            time.sleep(3 * (i + 1))
+    raise RuntimeError(f"抓不到 {url}: {err}")
+
+
 def need(cond, msg):
     if not cond:
         raise ValueError(msg)
@@ -275,7 +290,83 @@ def src_fuji(old, today):
     return out, len(out)
 
 
-# ---------- 8. 推薦連結的搜尋字（每週查一次：城市加主題字搜得到東西嗎、搜到的是不是那個城市） ----------
+# ---------- 9. 韓國氣象廳 季節觀測（首爾、釜山、大邱、濟州的櫻花、銀杏、楓葉歷年日期） ----------
+# 來源是氣象資料開放入口網站的「계절관측」查詢頁，和在網頁上按「조회」送出的是同一張表單，不用登入。
+# 該廳公開資料採公共著作物自由利用許可（공공누리）第 1 類型：可以利用，要標示出處。
+# 花季（3–5 月、10–12 月）每天查一次，其他月份一週一次；每次只送一個請求。
+KMA_URL = "https://data.kma.go.kr/data/seasonObs/seasonObsDataList.do?pgmNo=648"
+KMA_STN = [("seoul", "서울", 108, "312_108"), ("busan", "부산", 159, "313_159"), ("daegu", "대구", 143, "314_143"), ("jeju", "제주", 184, "327_184")]
+KMA_LEAF = ["단풍시작", "단풍시작(평비)", "단풍절정", "단풍절정(평비)", "단풍끝", "단풍끝(평비)", "낙옆시작", "낙옆시작(평비)", "낙옆끝", "낙옆끝(평비)"]
+KMA_HEAD = ["발아", "발아(평비)", "개화", "개화(평비)", "만발", "만발(평비)"] + KMA_LEAF * 2      # 벚나무 6 欄、은행나무 10 欄、단풍나무 10 欄
+KMA_COL = dict(cherry_bloom=3, cherry_full=5, ginkgo_start=7, ginkgo_peak=9, maple_start=17, maple_peak=19)   # 第 0 欄是年度
+
+
+class _KMA(html.parser.HTMLParser):
+    """結果頁：每個測站一個 <div class="info_tbl">（裡面寫「지점 測站名」），後面跟一張 <table class="tbl">"""
+    def __init__(self):
+        super().__init__(); self.tabs = []; self.info = None; self.depth = 0; self.last = ""; self.rows = None; self.cur = None; self.cell = None
+    def handle_starttag(self, tag, a):
+        cls = (dict(a).get("class") or "").split()
+        if tag == "div":
+            if self.info is not None: self.depth += 1
+            elif "info_tbl" in cls: self.info = []; self.depth = 1
+        elif tag == "table" and "tbl" in cls: self.rows = []
+        elif self.rows is not None:
+            if tag == "tr": self.cur = []
+            elif tag in ("td", "th") and self.cur is not None: self.cell = []
+    def handle_endtag(self, tag):
+        if tag == "div" and self.info is not None:
+            self.depth -= 1
+            if not self.depth: self.last = re.sub(r"\s+", " ", "".join(self.info)).strip(); self.info = None
+        elif self.rows is not None:
+            if tag in ("td", "th") and self.cell is not None: self.cur.append(re.sub(r"\s+", "", "".join(self.cell))); self.cell = None
+            elif tag == "tr" and self.cur is not None: self.rows.append(self.cur); self.cur = None
+            elif tag == "table": self.tabs.append((self.last, self.rows)); self.rows = None
+    def handle_data(self, d):
+        if self.info is not None: self.info.append(d)
+        if self.cell is not None: self.cell.append(d)
+
+
+def _kr_count(d):
+    return sum(1 for s in d.get("stations", {}).values() for k in KMA_COL for v in s.get(k, []) if v)
+
+
+def src_kr_pheno(old, today):
+    season = today.month in (3, 4, 5, 10, 11, 12)
+    if old and old.get("checked") and (today - dt.date.fromisoformat(old["checked"])).days < (1 if season else 7):
+        return old, _kr_count(old)
+    form = dict(pgmNo="648", menuNo="627", lrgClssCd="SFC", mddlClssCd="SFC03", serviceSe="F00102", dataFormCd="F00512", elementCds="DB006205,DB006302,DB006301",
+                elementGroupSns="DB038004,DB038005", startDt="1996", endDt=str(today.year), stnIds=",".join(s[3] for s in KMA_STN))
+    p = _KMA(); p.feed(post(KMA_URL, form))
+    tabs = {name.split("지점")[-1].strip(): rows for name, rows in p.tabs}
+    years = list(range(1996, today.year + 1)); st = {}
+    for slug, ko, no, _ in KMA_STN:
+        rows = tabs.get(ko)
+        need(rows and len(rows) > 20, f"韓國 {ko} 的表格不見了")
+        need(rows[0][:4] == ["년도", "벚나무", "은행나무", "단풍나무"] and rows[1] == KMA_HEAD, f"韓國 {ko} 的表頭變了")
+        by = {int(r[0]): r for r in rows[2:] if len(r) == 27 and re.fullmatch(r"(19|20)\d\d", r[0])}
+        rec = dict(ko=ko, no=no)
+        for key, i in KMA_COL.items():
+            col = []
+            for y in years:
+                m = re.fullmatch(r"(\d{4})-(\d\d)-(\d\d)", by[y][i]) if y in by else None     # 「결측」（缺測）和空白都算沒有紀錄
+                col.append(m.group(2) + m.group(3) if m and int(m.group(1)) == y else None)
+            rec[key] = col
+        st[slug] = rec
+    out = dict(source="기상청 기상자료개방포털 계절관측 (data.kma.go.kr)", checked=today.isoformat(), fields=list(KMA_COL), years=years, stations=st)
+    # 已知的官方數字當錨點：首爾櫻花開花 2021 = 3/24、2025 = 4/4、2026 = 3/29（韓國氣象廳新聞稿）
+    sb = dict(zip(years, st["seoul"]["cherry_bloom"]))
+    need(sb.get(2021) == "0324" and sb.get(2025) == "0404" and sb.get(2026) == "0329", "首爾櫻花開花日和已知數字不符")
+    n = _kr_count(out)
+    need(n >= 600, f"韓國季節觀測只有 {n} 筆")
+    if old:
+        need(n >= _kr_count(old), f"韓國季節觀測筆數變少（{_kr_count(old)} → {n}）")
+        if old.get("stations") == st and old.get("years") == years and (today - dt.date.fromisoformat(old["checked"])).days < 7:
+            return old, n     # 內容沒變：一週才改一次查詢日期，免得每天多一筆沒有意義的存檔
+    return out, n
+
+
+# ---------- 10. 推薦連結的搜尋字（每週查一次：城市加主題字搜得到東西嗎、搜到的是不是那個城市） ----------
 # 網站在查完日期後會放「京都賞櫻行程」這種連結，連到訂購平台的搜尋結果。平台商品跟著季節上下架，
 # 所以每週用同樣的字去搜一次：結果太少或搜到別的城市，那個城市那個主題就改成只用城市名搜。
 # 只讀公開的搜尋結果，一週一輪、每次間隔 1.2 秒。KKday 會擋機房連線，不在這裡查。
@@ -368,9 +459,10 @@ SOURCES = [  # id, 檔名, 函式, 多久查一次, 說明
     ("tw_holidays", "holidays_tw.json", src_tw_holidays, "每天查，人事行政總處每年公布", "台灣辦公日曆表與連假"),
     ("kr_holidays", "holidays_kr.json", src_kr_holidays, "每天查，每年更新", "韓國公休日與連假"),
     ("fuji", "fuji.json", src_fuji, "每天查，富士市每年一份", "富士山能見度紀錄（偵測新年度檔案）"),
+    ("kr_pheno", "kr_pheno.json", src_kr_pheno, "花季每天查，其他月份每週查", "韓國首爾、釜山、大邱、濟州的櫻花、銀杏、楓葉歷年日期（韓國氣象廳）"),
     ("rec_words", "rec_words.json", src_rec_words, "每週查一次", "推薦連結的搜尋字：Klook、Trip.com 搜尋結果夠不夠、對不對"),
 ]
-SOFT = {"rec_words"}   # 不是網站的主要資料：連續失敗 10 天才報錯
+SOFT = {"rec_words", "kr_pheno"}   # 不是網站的主要資料：連續失敗 10 天才報錯
 
 
 def main():
