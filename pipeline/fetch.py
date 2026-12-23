@@ -465,7 +465,7 @@ def get_zh(url):
 MATSURI = [("sounkyo", "https://sounkyo.net/hyoubaku/", "氷瀑"), ("shikotsu", "https://hyoutou-special.asia/", "氷濤"), ("sapporo-yuki", "https://www.snowfes.com/", "雪まつり"),
            ("nagasaki-lantern", "https://www.at-nagasaki.jp/festival/lantern", "ランタン"), ("hirosaki-yuki", "https://www.hirosaki-kanko.or.jp/", "弘前"), ("asahikawa-fuyu", "https://www.visit-hokkaido.jp/event/detail_11013.html", "冬まつり"),
            ("otaru-yukiakari", "http://yukiakarinomichi.org/", "雪あかり"), ("yokote-kamakura", "https://www.yokotekamakura.com/", "かまくら"), ("takayama-haru", "https://www.hidatakayama.or.jp/", "高山"),
-           ("dontaku", "https://www.dontaku.fukunet.or.jp/", "どんたく"), ("sanja", "https://www.asakusajinja.jp/sanjamatsuri/", "三社祭"), ("kanda", "https://www.kandamyoujin.or.jp/kandamatsuri/", "神田祭"),
+           ("dontaku", "https://www.dontaku.fukunet.or.jp/", "どんたく"), ("sanja", "https://www.asakusajinja.jp/sanjamatsuri/", "三社祭"), ("kanda", "https://www.kandamyoujin.or.jp/", "神田"),
            ("aoi", "https://ja.kyoto.travel/event/major/aoi/", "葵祭"), ("yamakasa", "https://www.hakatayamakasa.com/", "山笠"), ("gion", "https://ja.kyoto.travel/event/major/gion/", "祇園祭"),
            ("tenjin-matsuri", "https://osakatemmangu.or.jp/saijireki/tjm", "天神祭"), ("sansa", "https://sansaodori.jp/", "さんさ"), ("neputa", "https://www.hirosaki-kanko.or.jp/", "弘前"),
            ("nebuta", "https://www.nebuta.jp/", "ねぶた"), ("kanto", "https://www.kantou.gr.jp/", "竿燈"), ("tachineputa", "https://www.tachineputa.jp/", "立佞武多"),
