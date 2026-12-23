@@ -381,12 +381,12 @@ _HD = [(re.compile(r"(20\d\d)\s*[年년]\s*(\d{1,2})\s*[月월]\s*(\d{1,2})\s*[�
 _HNEXT = re.compile(r"\s*(?:[（(][^）)]{1,4}[）)])?\s*[・、,~〜～\-]\s*(\d{1,2})\s*[日일]")     # 「8月2日（月）・3日（火）」的第二天
 
 
-def get_page(url):
+def get_page(url, timeout=25):
     """讀一個網頁，照它自己宣告的編碼解讀（日本的老網站不少還是 Shift_JIS、EUC-JP）。"""
     if FIX:
         return get(url)
     req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept-Language": "ja,ko;q=0.8,en;q=0.5"})
-    with urllib.request.urlopen(req, timeout=25) as r:
+    with urllib.request.urlopen(req, timeout=timeout) as r:
         raw = r.read(); enc = r.headers.get_content_charset()
     if raw[:2] == b"\x1f\x8b":     # 有些主機不管有沒有要求都回壓縮過的內容
         raw = gzip.decompress(raw)
@@ -459,6 +459,66 @@ def get_zh(url):
         return r.read().decode("utf-8", errors="replace")
 
 
+# ---------- 祭典：主辦單位網頁上出現的日期 ----------
+# 和煙火同一個做法：每天讀一次各祭典的官方網頁，把看到的今年、明年的日期記下來。網站那邊拿來和自己的行事曆對：
+# 起迄兩天都出現才標「官方已公布」，對不上的只提醒，不自動改日期。清單和網站的 data/matsuri.json 是同一份（代號、官方網頁、用來確認沒讀錯頁的關鍵字）。
+MATSURI = [("sounkyo", "https://sounkyo.net/hyoubaku/", "氷瀑"), ("shikotsu", "https://hyoutou-special.asia/", "氷濤"), ("sapporo-yuki", "https://www.snowfes.com/", "雪まつり"),
+           ("nagasaki-lantern", "https://www.at-nagasaki.jp/festival/lantern", "ランタン"), ("hirosaki-yuki", "https://www.hirosaki-kanko.or.jp/", "弘前"), ("asahikawa-fuyu", "https://www.visit-hokkaido.jp/event/detail_11013.html", "冬まつり"),
+           ("otaru-yukiakari", "http://yukiakarinomichi.org/", "雪あかり"), ("yokote-kamakura", "https://www.yokotekamakura.com/", "かまくら"), ("takayama-haru", "https://www.hidatakayama.or.jp/", "高山"),
+           ("dontaku", "https://www.dontaku.fukunet.or.jp/", "どんたく"), ("sanja", "https://www.asakusajinja.jp/sanjamatsuri/", "三社祭"), ("kanda", "https://www.kandamyoujin.or.jp/", "神田"),
+           ("aoi", "https://ja.kyoto.travel/event/major/aoi/", "葵祭"), ("yamakasa", "https://www.hakatayamakasa.com/", "山笠"), ("gion", "https://ja.kyoto.travel/event/major/gion/", "祇園祭"),
+           ("tenjin-matsuri", "https://osakatemmangu.or.jp/saijireki/tjm", "天神祭"), ("sansa", "https://sansaodori.jp/", "さんさ"), ("neputa", "https://www.hirosaki-kanko.or.jp/", "弘前"),
+           ("nebuta", "https://www.nebuta.jp/", "ねぶた"), ("kanto", "https://www.kantou.gr.jp/", "竿燈"), ("tachineputa", "https://www.tachineputa.jp/", "立佞武多"),
+           ("hanagasa", "https://www.hanagasa.jp/", "花笠"), ("tanabata", "https://www.sendaitanabata.com/", "七夕"), ("yosakoi", "https://www.cciweb.or.jp/kochi/yosakoiweb/", "よさこい"),
+           ("awaodori", "https://www.awaodorimirai.com/", "阿波おどり"), ("gujo", "http://www.gujohachiman.com/kanko/odori.html", "おどり"), ("gozan", "https://www.gozan-okuribi.com/", "送り火"),
+           ("owara", "https://www.yatsuo.net/kazenobon/", "おわら"), ("kishiwada", "https://www.city.kishiwada.lg.jp/site/danjiri/", "だんじり"), ("kunchi", "https://nagasaki-kunchi.com/", "くんち"),
+           ("takayama-aki", "https://www.hidatakayama.or.jp/", "高山"), ("kawagoe", "https://kawagoematsuri.jp/", "川越"), ("jidai", "https://www.kyokanko.or.jp/jidai/", "時代祭"),
+           ("karatsu", "https://www.karatsu-kankou.jp/", "唐津"), ("chichibu", "https://www.chichibu-matsuri.jp/", "秩父"), ("hwacheon", "https://www.narafestival.com/", "산천어"),
+           ("jinhae", "https://www.changwon.go.kr/", "창원"), ("yeondeung", "https://www.llf.or.kr/", "연등"), ("boryeong", "https://www.mudfestival.or.kr/", "머드"),
+           ("andong", "https://www.maskdance.com/", "탈춤"), ("jinju", "https://www.yudeung.com/", "유등")]
+_MNEXT = re.compile(r"\s*(?:[（(][^）)]{1,6}[）)])?\s*(?:(?:[~〜～\-–—―－‐]|から)\s*(?:(?P<m>\d{1,2})\s*[月월]\s*)?(?P<d>\d{1,2})\s*[日일]|(?P<m2>\d{1,2})\s*[月월]\s*(?P<d2>\d{1,2})\s*[日일])")   # 期間的最後一天：「2月4日（木）～11日」「1月30日〜2月23日」，或中間沒有符號的「2月4日(木) 2月11日(木・祝)」
+_MNEXT2 = re.compile(r"\s*\.?\s*(?:[（(][^）)]{1,6}[）)])?\s*[~〜～\-–—]\s*(?:20\d\d\s*[./]\s*)?(\d{1,2})\s*[./]\s*(\d{1,2})(?![\d])")   # 「2027.01.09 ~ 01.31」「2027. 1. 9.(토) ~ 1. 31.」的最後一天
+
+
+def matsuri_dates(text, years):
+    """祭典常寫成一段期間：除了 hanabi_dates 找得到的日期，再補上期間的最後一天（可以跨月）。"""
+    out = set(hanabi_dates(text, years))
+    for i, (rx, base) in enumerate(_HD):
+        for m in rx.finditer(text):
+            y, mo = int(m.group(1)) + (base or 0), int(m.group(2))
+            if y not in years: continue
+            n = (_MNEXT2 if i == 2 else _MNEXT).match(text, m.end())
+            if not n: continue
+            try:
+                g = n.groupdict() if i < 2 else dict(m=n.group(1), d=n.group(2))
+                out.add(dt.date(y, int(g.get("m") or g.get("m2") or mo), int(g.get("d") or g.get("d2"))).isoformat())
+            except ValueError:
+                pass
+    return sorted(out)
+
+
+def src_matsuri(old, today):
+    out = dict(old or {}); years = (today.year, today.year + 1); okn = 0; pages = {}
+    for slug, url, key in MATSURI:
+        prev = out.get(slug, {})
+        try:
+            if url not in pages:     # 同一個網頁（例如弘前、高山各有兩個祭典）只讀一次
+                raw = get_page(url, 15); time.sleep(1)
+                pages[url] = html.unescape(re.sub(r"<[^>]+>", " ", re.sub(r"(?is)<(script|style)[^>]*>.*?</\1>", " ", raw)))
+            text = pages[url]
+            need(key in text, "網頁上找不到關鍵字，可能不是原本那一頁")
+            found = matsuri_dates(text, years); seen = dict(prev.get("seen", {}))
+            for d in found: seen.setdefault(d, today.isoformat())
+            out[slug] = dict(url=url, ok=True, dates=found, seen={d: seen[d] for d in found}, error="")
+            okn += 1
+        except Exception as e:     # 讀不到：保留上一次看到的日期，只記錯誤
+            pages.setdefault(url, "")
+            out[slug] = dict(url=url, ok=False, dates=prev.get("dates", []), seen=prev.get("seen", {}), error=f"{type(e).__name__}: {e}"[:120])
+    out = {k: v for k, v in out.items() if k in {m[0] for m in MATSURI}}     # 清單拿掉的祭典不留
+    need(okn >= 12, f"祭典的官方網頁只讀到 {okn} 個")
+    return out, okn
+
+
 def rec_hits(slug, name, texts):
     words = [w.translate(REC_SAME) for w in [name] + REC_ALSO.get(slug, [])]
     bad = REC_NOT.get(slug, [])
@@ -529,9 +589,10 @@ SOURCES = [  # id, 檔名, 函式, 多久查一次, 說明
     ("fuji", "fuji.json", src_fuji, "每天查，富士市每年一份", "富士山能見度紀錄（偵測新年度檔案）"),
     ("kr_pheno", "kr_pheno.json", src_kr_pheno, "花季每天查，其他月份每週查", "韓國首爾、釜山、大邱、濟州的櫻花、銀杏、楓葉歷年日期（韓國氣象廳）"),
     ("hanabi", "hanabi_watch.json", src_hanabi, "每天查，主辦單位通常春天公布", "煙火大會主辦單位網頁上出現的日期（日本 13 場、韓國 2 場）"),
+    ("matsuri", "matsuri_watch.json", src_matsuri, "每天查，各主辦單位公布的時間不一樣", "祭典和節慶主辦單位網頁上出現的日期（日本 35 個、韓國 6 個）"),
     ("rec_words", "rec_words.json", src_rec_words, "每週查一次", "推薦連結的搜尋字：Klook、Trip.com 搜尋結果夠不夠、對不對"),
 ]
-SOFT = {"rec_words", "kr_pheno", "hanabi"}   # 不是網站的主要資料：連續失敗 10 天才報錯
+SOFT = {"rec_words", "kr_pheno", "hanabi", "matsuri"}   # 不是網站的主要資料：連續失敗 10 天才報錯
 
 
 def main():
