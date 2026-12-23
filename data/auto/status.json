@@ -155,6 +155,42 @@
   "ok": true,
   "sha": "1815030c4a59"
  },
+ "tw_climate": {
+  "cadence": "每天查，平均值約十年換一次",
+  "changed": "2026-12-24",
+  "checked": "2026-12-24",
+  "count": 24,
+  "desc": "台灣各測站的氣候月平均：氣溫、降水量、降水日數（中央氣象署）",
+  "error": "",
+  "fails": 0,
+  "file": "tw_climate.json",
+  "ok": true,
+  "sha": "b234de631dd8"
+ },
+ "tw_events": {
+  "cadence": "每天查，觀光署每天更新",
+  "changed": "2026-12-24",
+  "checked": "2026-12-24",
+  "count": 209,
+  "desc": "台灣觀光雙年曆的國際級、全國級活動日期和地點（交通部觀光署活動資料）",
+  "error": "",
+  "fails": 0,
+  "file": "tw_events.json",
+  "ok": true,
+  "sha": "c3a1507ba7e5"
+ },
+ "tw_fruit": {
+  "cadence": "每天查，農糧署不定期更新",
+  "changed": "2026-12-24",
+  "checked": "2026-12-24",
+  "count": 1,
+  "desc": "農糧署「每月盛產農產品產地」資料集有沒有更新",
+  "error": "",
+  "fails": 0,
+  "file": "tw_fruit_watch.json",
+  "ok": true,
+  "sha": "86fc101d6f31"
+ },
  "tw_holidays": {
   "cadence": "每天查，人事行政總處每年公布",
   "changed": "2026-12-23",
@@ -166,6 +202,18 @@
   "file": "holidays_tw.json",
   "ok": true,
   "sha": "042d01bdf3bc"
+ },
+ "tw_typhoon": {
+  "cadence": "每天查，有新的颱風警報才會變",
+  "changed": "2026-12-24",
+  "checked": "2026-12-24",
+  "count": 164,
+  "desc": "最近 30 年有發警報的颱風，照月份統計（中央氣象署颱風資料庫）",
+  "error": "",
+  "fails": 0,
+  "file": "tw_typhoon.json",
+  "ok": true,
+  "sha": "1cb68402bb00"
  },
  "usj": {
   "cadence": "每天查，園方通常每個月公布新的一個月",
