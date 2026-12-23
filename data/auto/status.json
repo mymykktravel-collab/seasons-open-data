@@ -171,13 +171,13 @@
   "cadence": "每天查，觀光署每天更新",
   "changed": "2026-12-24",
   "checked": "2026-12-24",
-  "count": 209,
+  "count": 270,
   "desc": "台灣觀光雙年曆的國際級、全國級活動日期和地點（交通部觀光署活動資料）",
   "error": "",
   "fails": 0,
   "file": "tw_events.json",
   "ok": true,
-  "sha": "c3a1507ba7e5"
+  "sha": "c7c1520ac6d8"
  },
  "tw_fruit": {
   "cadence": "每天查，農糧署不定期更新",
