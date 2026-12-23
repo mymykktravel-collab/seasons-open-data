@@ -641,6 +641,109 @@ def src_rec_words(old, today):
 # 要更新時在一般網路的電腦上跑：python3 fetch.py <輸出資料夾> --only tdr
 MANUAL = [("tdr", "tdr.json", src_tdr, "官網擋機房連線，改由一般網路更新", "東京迪士尼兩園每日票價與營業時間")]
 
+# ───────── 今年最新預測：別人發表的第一手預測（本站自己不做預測） ─────────
+# 櫻花：日本気象株式会社每一回的「桜の開花・満開予想」。該公司在頁面上寫明：使用頁面內容時註明出處「日本気象株式会社」並附上頁面網址
+# （大量地點或連結頁的資料、加工圖片要先聯絡）。這裡只讀新聞稿主表的十幾個城市，不讀約 1,000 個景點的資料。
+FC_JMC = "https://n-kishou.com/corp/news-contents/sakura/"
+FC_WATCH = [   # 只記「今年的預測發表了沒」，不讀內容：slug, 發表單位, 網址, 標題裡要有的字
+    ("wni", "Weathernews", "https://weathernews.jp/sakura/news/kaikaforecast/", "開花予想"),
+]
+
+def _cell(x):
+    return re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", x))).strip()
+
+def jmc_sakura(raw):
+    """讀新聞稿：標題（年、第幾回）、發表日、下次發表日、主表每個城市的開花和滿開預測日與平年差。"""
+    t = re.search(r"<h2[^>]*>\s*((\d{4})年桜の開花・満開予想（第(\d+)回）[^<]*)</h2>", raw)
+    need(t, "找不到「桜の開花・満開予想（第N回）」的標題")
+    year, rnd = int(t.group(2)), int(t.group(3))
+    d = re.search(r"(\d{4})年(\d{1,2})月(\d{1,2})日", raw[t.end():t.end() + 600])
+    need(d, "標題後面找不到發表日")
+    pub = dt.date(int(d.group(1)), int(d.group(2)), int(d.group(3)))
+    tb = next((x for x in re.findall(r"(?is)<table[^>]*>(.*?)</table>", raw) if "開花予想日" in x and "満開予想日" in x), None)
+    need(tb, "找不到有開花予想日、満開予想日的表")
+    trs = [[_cell(c) for c in re.findall(r"(?is)<t[hd][^>]*>(.*?)</t[hd]>", tr)] for tr in re.findall(r"(?is)<tr[^>]*>(.*?)</tr>", tb)]
+    head = trs[0]; ik, im = head.index("開花予想日"), head.index("満開予想日")
+    idk = head.index("開花平年差") if "開花平年差" in head else None; idm = head.index("満開平年差") if "満開平年差" in head else None
+    def day(x):
+        m = re.match(r"(\d{1,2})/(\d{1,2})", x); need(m, f"讀不懂日期 {x!r}")
+        return dt.date(year, int(m.group(1)), int(m.group(2)))
+    def diff(x):
+        m = re.match(r"([+\-−±]?)\s*(\d+)\s*日", x)
+        return None if not m else (-1 if m.group(1) in "-−" and m.group(1) else 1) * int(m.group(2))
+    rows = {}
+    for c in trs[1:]:
+        if len(c) <= max(ik, im) or not c[0]: continue
+        a, b = day(c[ik]), day(c[im])
+        need(a <= b and (b - a).days <= 20 and 1 <= a.month <= 6, f"{c[0]} 的日期不合理：{c[ik]} / {c[im]}")
+        rows[c[0]] = dict(kaika=a.isoformat(), mankai=b.isoformat(), dk=diff(c[idk]) if idk is not None else None, dm=diff(c[idm]) if idm is not None else None)
+    need(len(rows) >= 8, f"主表只讀到 {len(rows)} 個城市")
+    nx = re.search(r"次の発表は\s*(\d{1,2})/(\d{1,2})", _cell(raw)); nxt = ""
+    if nx:
+        n = dt.date(pub.year, int(nx.group(1)), int(nx.group(2)))
+        nxt = (n if n > pub else dt.date(pub.year + 1, n.month, n.day)).isoformat()
+    return dict(year=year, round=rnd, date=pub.isoformat(), next=nxt, title=_cell(t.group(1)), rows=rows)
+
+def src_forecast(old, today):
+    old = old or {}; sk = dict((old.get("sakura") or {}))
+    prev = sk.get("jmc") or {}
+    try:
+        cur = jmc_sakura(get_page(FC_JMC)); time.sleep(1)
+        cur.update(pub="日本気象株式会社", url=FC_JMC, ok=True, error="")
+        same = (prev.get("year"), prev.get("round")) == (cur["year"], cur["round"])
+        cur["seen"] = prev.get("seen", today.isoformat()) if same else today.isoformat()      # 我們第一次讀到這一回的日子
+        # 上一回的數字留著：網站可以說「比上一回早幾天」。換季（年不同）就不留
+        cur["prev"] = prev.get("prev") if same else (dict(round=prev["round"], date=prev["date"], rows=prev["rows"]) if prev.get("rows") and prev.get("year") == cur["year"] else None)
+        log = [x for x in prev.get("rounds", []) if x["year"] == cur["year"]] if prev.get("year") == cur["year"] else []
+        if not any(x["round"] == cur["round"] for x in log): log.append(dict(year=cur["year"], round=cur["round"], date=cur["date"]))
+        cur["rounds"] = log
+        sk["jmc"] = cur
+    except Exception as e:      # 讀不到：上一份留著，只記錯誤
+        need(prev.get("rows"), f"日本気象株式会社的預測讀不到，也沒有上一份：{type(e).__name__}: {e}")
+        sk["jmc"] = dict(prev, ok=False, error=f"{type(e).__name__}: {e}"[:160])
+    season = today.year + (1 if today.month >= 7 else 0)      # 7 月起看的是明年春天的預測
+    oth = dict(sk.get("others") or {})
+    for slug, pub, url, kw in FC_WATCH:
+        o = oth.get(slug) or {}
+        try:
+            raw = get_page(url, 15); time.sleep(1)
+            m = re.search(r"(?is)<title[^>]*>(.*?)</title>", raw); title = _cell(m.group(1)) if m else ""
+            need(kw in title, f"標題沒有「{kw}」，可能不是原本那一頁")
+            y = max([int(v) for v in re.findall(r"(20\d\d)年", title)] or [0])
+            oth[slug] = dict(pub=pub, url=url, ok=True, error="", title=title[:80], year=y, seen=o.get("seen", today.isoformat()) if o.get("year") == y else today.isoformat())
+        except Exception as e:
+            oth[slug] = dict(pub=pub, url=url, ok=False, error=f"{type(e).__name__}: {e}"[:160], title=o.get("title", ""), year=o.get("year", 0), seen=o.get("seen", ""))
+    sk["others"] = oth
+    return dict(season=season, sakura=sk), len(sk["jmc"].get("rows", {}))
+
+
+# ───────── 氣象廳的季節預報（1 個月、3 個月）：氣溫和日本海側降雪量「偏少／接近平年／偏多」的機率 ─────────
+JMA_SEASON = "https://www.jma.go.jp/bosai/season/data/{}/010000.json"
+
+def jma_season(j):
+    out = dict(report=j["reportDatetime"], start=j["targetDatetime"][:10], head=(j.get("headlineText") or "").strip()[:200], terms=[])
+    for m in j.get("metInfos", []):
+        t = dict(name=m.get("termName", ""), temp={}, snow={}, rain={})
+        for x in m.get("items", []):
+            k = {"気温": "temp", "降雪量": "snow", "降水量": "rain"}.get(x.get("kind"))
+            if not k or "below" not in x: continue
+            v = [int(x["below"]), int(x["normal"]), int(x["above"])]
+            need(sum(v) == 100, f"{x.get('areaName')} {x.get('kind')} 的機率加起來不是 100")
+            t[k][x["areaCode"]] = dict(n=x.get("areaName", ""), p=v)
+        out["terms"].append(t)
+    need(out["terms"] and out["terms"][0]["temp"], "季節預報裡沒有氣溫的機率")
+    nx = [a.get("datetime", "") for a in j.get("additionalInfos", [])]
+    out["next"] = sorted(x for x in nx if x)[:2]
+    return out
+
+def src_outlook(old, today):
+    out = {}
+    for k in ("P1M", "P3M"):
+        out[k.lower()] = jma_season(json.loads(get(JMA_SEASON.format(k)))); time.sleep(1)
+    need(out["p1m"]["report"][:4] >= str(today.year - 1), "1 個月預報的發表時間太舊")
+    return out, sum(len(t["temp"]) + len(t["snow"]) for v in out.values() for t in v["terms"])
+
+
 SOURCES = [  # id, 檔名, 函式, 多久查一次, 說明
     ("pheno", "pheno.json", src_pheno, "每天查，氣象廳每年更新一次", "櫻花、楓葉、銀杏、梅、紫陽花、芒草歷年日期"),
     ("season", "season_sakura.json", src_season, "每天查，花季期間每天有新觀測", "今年櫻花開花與滿開觀測"),
@@ -653,9 +756,11 @@ SOURCES = [  # id, 檔名, 函式, 多久查一次, 說明
     ("hanabi", "hanabi_watch.json", src_hanabi, "每天查，主辦單位通常春天公布", "煙火大會主辦單位網頁上出現的日期（日本 13 場、韓國 2 場）"),
     ("matsuri", "matsuri_watch.json", src_matsuri, "每天查，各主辦單位公布的時間不一樣", "祭典和節慶主辦單位網頁上出現的日期（日本 35 個、韓國 6 個）"),
     ("fruit", "fruit_watch.json", src_fruit, "每天查，採果期每年大致相同", "水果採果期的官方來源網頁有沒有改（16 頁），和 5 個水果節主辦單位網頁上出現的日期"),
+    ("forecast", "forecast.json", src_forecast, "每天查，花季前每幾週發表一回", "今年的櫻花開花、滿開預測（日本気象株式会社新聞稿主表的城市；其他發表單位只記發表了沒）"),
+    ("outlook", "outlook.json", src_outlook, "每天查，1 個月預報每週四、3 個月預報每月發表", "氣象廳季節預報：氣溫和日本海側降雪量偏少、接近平年、偏多的機率"),
     ("rec_words", "rec_words.json", src_rec_words, "每週查一次", "推薦連結的搜尋字：Klook、Trip.com 搜尋結果夠不夠、對不對"),
 ]
-SOFT = {"rec_words", "kr_pheno", "hanabi", "matsuri", "fruit"}   # 不是網站的主要資料：連續失敗 10 天才報錯
+SOFT = {"rec_words", "kr_pheno", "hanabi", "matsuri", "fruit", "forecast", "outlook"}   # 不是網站的主要資料：連續失敗 10 天才報錯
 
 
 def main():
