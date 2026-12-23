@@ -534,6 +534,7 @@ FRUIT_SRC = [("yoichi", "https://www.visit-hokkaido.jp/spot/detail_13137.html", 
 FRUIT_FEST = [("nonsan", "https://www.nonsan.go.kr/nsfestival/", "딸기"), ("hirosaki-hana", "https://www.hirosaki-kanko.or.jp/edit.html?id=cat02_spring_ringohana", "りんご"),
               ("katsunuma", "https://www.city.koshu.yamanashi.jp/docs/2026061800012/", "ぶどうまつり"), ("hirosaki-shukaku", "https://www.hirosaki-kanko.or.jp/edit.html?id=cat02_autumn_apple", "りんご"),
               ("jeju-expo", "https://agri.jeju.go.kr/agri/notice/press/news.htm?act=view&seq=62211", "감귤")]
+FRUIT_FP_V = 2      # 找期間的寫法（下面的 _FTOK）有改就加 1：指紋會全部不一樣，不能當成官方網頁改了
 _FJ = r"(?:上旬|中旬|下旬|初旬|末)"
 _FTOK = re.compile(r"\d{1,2}\s*月\s*" + _FJ + r"?\s*(?:[~〜～\-–—―－‐]|から)\s*\d{1,2}\s*月\s*" + _FJ + r"?|\d{1,2}\s*月\s*" + _FJ + r"|\d{1,2}\s*월\s*(?:상순|중순|하순|초|말)")
 
@@ -558,11 +559,12 @@ def src_fruit(old, today):
             toks = fruit_tokens(text)
             need(toks, "網頁上找不到寫期間的字")
             fp = hashlib.sha1("|".join(toks).encode("utf-8")).hexdigest()[:12]
-            changed = today.isoformat() if prev.get("fp") and prev["fp"] != fp else prev.get("changed", "")     # 第一次讀到只記指紋，不算「改過」
-            src[url] = dict(r=slug, ok=True, fp=fp, n=len(toks), changed=changed, error="")
+            same = prev.get("v") == FRUIT_FP_V     # 指紋的算法改版過：舊指紋不能比，當成第一次讀到
+            changed = today.isoformat() if same and prev.get("fp") and prev["fp"] != fp else (prev.get("changed", "") if same else "")     # 第一次讀到只記指紋，不算「改過」
+            src[url] = dict(r=slug, ok=True, v=FRUIT_FP_V, fp=fp, n=len(toks), changed=changed, error="")
             okn += 1
         except Exception as e:     # 讀不到：指紋和上次變動的日期都留著
-            src[url] = dict(r=slug, ok=False, fp=prev.get("fp", ""), n=prev.get("n", 0), changed=prev.get("changed", ""), error=f"{type(e).__name__}: {e}"[:120])
+            src[url] = dict(r=slug, ok=False, v=prev.get("v", 0), fp=prev.get("fp", ""), n=prev.get("n", 0), changed=prev.get("changed", "") if prev.get("v") == FRUIT_FP_V else "", error=f"{type(e).__name__}: {e}"[:120])
     for slug, url, key in FRUIT_FEST:
         prev = fest.get(slug, {})
         try:
