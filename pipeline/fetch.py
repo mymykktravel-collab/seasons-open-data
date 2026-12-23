@@ -526,15 +526,15 @@ def src_matsuri(old, today):
 # 清單要和網站的 data/fruit.json 一致（產地、來源網址、網頁上一定會有的字）。
 FRUIT_SRC = [("yoichi", "https://www.visit-hokkaido.jp/spot/detail_13137.html", "果"), ("hirosaki", "https://www.tohokukanko.jp/attractions/detail_1003099.html", "りんご"),
              ("yamagata", "https://yamagatakanko.com/fruits", "さくらんぼ"), ("fukushima", "https://www.f-kankou.jp/spot/1650", "果"), ("tochigi", "https://www.tochigiji.or.jp/features/strawberry-picking", "いちご"),
-             ("nagano", "https://www.go-nagano.net/food-and-drink/id19569", "りんご"), ("yamanashi", "https://www.yamanashi-kankou.jp/taste/fruits.html", "ぶどう"),
+             ("nagano", "https://www.go-nagano.net/food-and-drink/id19569", "狩り"), ("yamanashi", "https://www.yamanashi-kankou.jp/taste/fruits.html", "ぶどう"),
              ("yamanashi", "https://www.yamanashi-kankou.jp/special/fruits/grape-picking_sp.html", "ぶどう"), ("shizuoka", "https://www.city.shizuoka.lg.jp/s5984/s005520.html", "いちご"),
              ("tottori", "https://www.tottori-guide.jp/806/16421.html", "梨"), ("okayama", "https://www.okayama-kanko.jp/feature/momo/top", "桃"), ("okayama", "https://www.okayama-kanko.jp/feature/budou/top", "ぶどう"),
              ("wakayama", "https://www.wakayama-kanko.or.jp/events/detail_3941.html", "みかん"), ("ehime", "https://www.iyokannet.jp/feature/mikan/event", "みかん"),
              ("fukuoka", "https://www.crossroadfukuoka.jp/feature/fruitpicking", "いちご"), ("jeju", "https://www.visitjeju.net/kr/detail/view?contentsid=CNTS_200000000012807", "귤")]
 FRUIT_FEST = [("nonsan", "https://www.nonsan.go.kr/nsfestival/", "딸기"), ("hirosaki-hana", "https://www.hirosaki-kanko.or.jp/edit.html?id=cat02_spring_ringohana", "りんご"),
-              ("katsunuma", "https://www.yamanashi-kankou.jp/koshu/event/katsunuma_budo_fes.html", "ぶどう"), ("hirosaki-shukaku", "https://www.hirosaki-kanko.or.jp/edit.html?id=cat02_autumn_apple", "りんご"),
+              ("katsunuma", "https://www.city.koshu.yamanashi.jp/docs/2026061800012/", "ぶどうまつり"), ("hirosaki-shukaku", "https://www.hirosaki-kanko.or.jp/edit.html?id=cat02_autumn_apple", "りんご"),
               ("jeju-expo", "https://agri.jeju.go.kr/agri/notice/press/news.htm?act=view&seq=62211", "감귤")]
-_FTOK = re.compile(r"\d{1,2}\s*月\s*(?:上旬|中旬|下旬|初旬|末)|\d{1,2}\s*月\s*[~〜～\-–—―－‐]\s*\d{1,2}\s*月|\d{1,2}\s*월\s*(?:상순|중순|하순|초|말)")
+_FTOK = re.compile(r"\d{1,2}\s*月\s*(?:上旬|中旬|下旬|初旬|末)|\d{1,2}\s*月\s*(?:[~〜～\-–—―－‐]|から)\s*\d{1,2}\s*月|\d{1,2}\s*월\s*(?:상순|중순|하순|초|말)")
 
 
 def page_text(url, timeout=15):
