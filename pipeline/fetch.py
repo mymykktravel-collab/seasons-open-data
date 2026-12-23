@@ -371,7 +371,7 @@ def src_kr_pheno(old, today):
 # 網站那邊會拿它和往年的規則（固定幾月幾號、幾月最後一個星期六）比對，對得上才標成官方已公布。
 # 一場一天只讀一次首頁，讀不到就沿用上一次的紀錄。
 HANABI = [("makomanai", "https://www.makomanai-hanabi.com/", "花火"), ("tenjin", "https://www.tenjinmatsuri.com/", "天神祭"), ("sumida", "https://www.sumidagawa-hanabi.com/", "隅田川"),
-          ("nagaoka", "https://nagaokamatsuri.com/", "長岡"), ("sendai", "https://www.sendaihanabi.jp/", "花火"), ("biwako", "https://www.biwako-visitors.jp/hanabi/", "花火"),
+          ("nagaoka", "https://nagaokamatsuri.com/", "長岡"), ("sendai", "https://sendai-tanabatahanabi.com/", "花火"), ("biwako", "https://www.biwako-visitors.jp/hanabi/", "花火"),
           ("aomori", "https://www.nebuta.jp/", "ねぶた"), ("kanmon", "https://kanmon-hanabi.love/", "花火"), ("suwako", "https://suwako-hanabi.com/", "花火"),
           ("omagari", "https://www.oomagari-hanabi.com/", "花火"), ("atami", "https://www.ataminews.gr.jp/event/8/", "花火"), ("yodogawa", "https://www.yodohanabi.com/", "花火"),
           ("tsuchiura", "https://www.tsuchiura-hanabi.jp/", "花火"), ("seoul", "https://www.hanwhafireworks.com/", "불꽃"), ("busan", "https://www.bfo.or.kr/", "불꽃")]
@@ -379,6 +379,22 @@ _HD = [(re.compile(r"(20\d\d)\s*[年년]\s*(\d{1,2})\s*[月월]\s*(\d{1,2})\s*[�
        (re.compile(r"令和\s*(\d{1,2})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日"), 2018),
        (re.compile(r"(?<![\d.])(20\d\d)\s*[./-]\s*(\d{1,2})\s*[./-]\s*(\d{1,2})(?![\d])"), None)]
 _HNEXT = re.compile(r"\s*(?:[（(][^）)]{1,4}[）)])?\s*[・、,~〜～\-]\s*(\d{1,2})\s*[日일]")     # 「8月2日（月）・3日（火）」的第二天
+
+
+def get_page(url):
+    """讀一個網頁，照它自己宣告的編碼解讀（日本的老網站不少還是 Shift_JIS、EUC-JP）。"""
+    if FIX:
+        return get(url)
+    req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept-Language": "ja,ko;q=0.8,en;q=0.5"})
+    with urllib.request.urlopen(req, timeout=25) as r:
+        raw = r.read(); enc = r.headers.get_content_charset()
+    if not enc:
+        m = re.search(rb"charset=[\"']?([A-Za-z0-9_\-]+)", raw[:4000])
+        enc = m.group(1).decode("ascii") if m else "utf-8"
+    try:
+        return raw.decode(enc, errors="replace")
+    except LookupError:
+        return raw.decode("utf-8", errors="replace")
 
 
 def hanabi_dates(text, years):
@@ -402,7 +418,7 @@ def src_hanabi(old, today):
     for slug, url, key in HANABI:
         prev = out.get(slug, {})
         try:
-            raw = get(url, tries=1)
+            raw = get_page(url)
             text = html.unescape(re.sub(r"<[^>]+>", " ", re.sub(r"(?is)<(script|style)[^>]*>.*?</\1>", " ", raw)))
             need(key in text, "網頁上找不到關鍵字，可能不是原本那一頁")
             found = hanabi_dates(text, years); seen = dict(prev.get("seen", {}))
