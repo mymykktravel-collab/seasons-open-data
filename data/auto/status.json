@@ -63,13 +63,13 @@
   "cadence": "每天查，氣象廳每小時更新",
   "changed": "2026-12-23",
   "checked": "2026-12-23",
-  "count": 113,
+  "count": 112,
   "desc": "全日本現在積雪深度與平年比",
   "error": "",
   "fails": 0,
   "file": "snow_now.json",
   "ok": true,
-  "sha": "36753cbdb4b6"
+  "sha": "32f69a2a5260"
  },
  "tw_holidays": {
   "cadence": "每天查，人事行政總處每年公布",
