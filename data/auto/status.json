@@ -47,6 +47,18 @@
   "ok": true,
   "sha": "f9d5477676dc"
  },
+ "rec_words": {
+  "cadence": "每週查一次",
+  "changed": "2026-12-23",
+  "checked": "2026-12-23",
+  "count": 21,
+  "desc": "推薦連結的搜尋字：Klook、Trip.com 搜尋結果夠不夠、對不對",
+  "error": "",
+  "fails": 0,
+  "file": "rec_words.json",
+  "ok": true,
+  "sha": "ee9688fd5a14"
+ },
  "season": {
   "cadence": "每天查，花季期間每天有新觀測",
   "changed": "2026-12-23",
@@ -63,13 +75,13 @@
   "cadence": "每天查，氣象廳每小時更新",
   "changed": "2026-12-23",
   "checked": "2026-12-23",
-  "count": 112,
+  "count": 111,
   "desc": "全日本現在積雪深度與平年比",
   "error": "",
   "fails": 0,
   "file": "snow_now.json",
   "ok": true,
-  "sha": "32f69a2a5260"
+  "sha": "15775164d71c"
  },
  "tw_holidays": {
   "cadence": "每天查，人事行政總處每年公布",
