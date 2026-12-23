@@ -9,7 +9,7 @@
   "fails": 0,
   "file": "fruit_watch.json",
   "ok": true,
-  "sha": "b2094ec2b6c9"
+  "sha": "ce57037519da"
  },
  "fuji": {
   "cadence": "每天查，富士市每年一份",
@@ -129,7 +129,7 @@
   "fails": 0,
   "file": "snow_now.json",
   "ok": true,
-  "sha": "b927a7ff49bb"
+  "sha": "f7ede0798146"
  },
  "tw_holidays": {
   "cadence": "每天查，人事行政總處每年公布",
