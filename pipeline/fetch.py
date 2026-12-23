@@ -519,6 +519,65 @@ def src_matsuri(old, today):
     return out, okn
 
 
+# ── 水果月曆：採果期的來源網頁有沒有改，水果節的日期公布了沒 ──
+# 採果期是各地官方觀光網站寫的，網站照著整理。這裡每天讀一次來源網頁，把網頁上所有「幾月上旬／中旬／下旬」「幾月～幾月」的寫法
+# 收成一份清單、算成指紋（fp）。指紋和上一次不一樣，就記下是哪一天變的（changed），網站會在那個產地提醒「官方網頁改過，請以官方為準」。
+# 這裡不解讀網頁、也不改任何期間。水果節和祭典同一套做法：記下主辦單位網頁上出現的今年、明年日期。
+# 清單要和網站的 data/fruit.json 一致（產地、來源網址、網頁上一定會有的字）。
+FRUIT_SRC = [("yoichi", "https://www.visit-hokkaido.jp/spot/detail_13137.html", "果"), ("hirosaki", "https://www.tohokukanko.jp/attractions/detail_1003099.html", "りんご"),
+             ("yamagata", "https://yamagatakanko.com/fruits", "さくらんぼ"), ("fukushima", "https://www.f-kankou.jp/spot/1650", "果"), ("tochigi", "https://www.tochigiji.or.jp/features/strawberry-picking", "いちご"),
+             ("nagano", "https://www.go-nagano.net/food-and-drink/id19569", "りんご"), ("yamanashi", "https://www.yamanashi-kankou.jp/taste/fruits.html", "ぶどう"),
+             ("yamanashi", "https://www.yamanashi-kankou.jp/special/fruits/grape-picking_sp.html", "ぶどう"), ("shizuoka", "https://www.city.shizuoka.lg.jp/s5984/s005520.html", "いちご"),
+             ("tottori", "https://www.tottori-guide.jp/806/16421.html", "梨"), ("okayama", "https://www.okayama-kanko.jp/feature/momo/top", "桃"), ("okayama", "https://www.okayama-kanko.jp/feature/budou/top", "ぶどう"),
+             ("wakayama", "https://www.wakayama-kanko.or.jp/events/detail_3941.html", "みかん"), ("ehime", "https://www.iyokannet.jp/feature/mikan/event", "みかん"),
+             ("fukuoka", "https://www.crossroadfukuoka.jp/feature/fruitpicking", "いちご"), ("jeju", "https://www.visitjeju.net/kr/detail/view?contentsid=CNTS_200000000012807", "귤")]
+FRUIT_FEST = [("nonsan", "https://www.nonsan.go.kr/nsfestival/", "딸기"), ("hirosaki-hana", "https://www.hirosaki-kanko.or.jp/edit.html?id=cat02_spring_ringohana", "りんご"),
+              ("katsunuma", "https://www.yamanashi-kankou.jp/koshu/event/katsunuma_budo_fes.html", "ぶどう"), ("hirosaki-shukaku", "https://www.hirosaki-kanko.or.jp/edit.html?id=cat02_autumn_apple", "りんご"),
+              ("jeju-expo", "https://agri.jeju.go.kr/agri/notice/press/news.htm?act=view&seq=62211", "감귤")]
+_FTOK = re.compile(r"\d{1,2}\s*月\s*(?:上旬|中旬|下旬|初旬|末)|\d{1,2}\s*月\s*[~〜～\-–—―－‐]\s*\d{1,2}\s*月|\d{1,2}\s*월\s*(?:상순|중순|하순|초|말)")
+
+
+def page_text(url, timeout=15):
+    raw = get_page(url, timeout); time.sleep(1)
+    return html.unescape(re.sub(r"<[^>]+>", " ", re.sub(r"(?is)<(script|style)[^>]*>.*?</\1>", " ", raw)))
+
+
+def fruit_tokens(text):
+    """網頁上所有寫期間的字（6月上旬、7月～9月 這些），去掉空白、排好、不重複。"""
+    return sorted({re.sub(r"\s+", "", m.group(0)) for m in _FTOK.finditer(text)})
+
+
+def src_fruit(old, today):
+    old = old or {}; src = dict(old.get("src") or {}); fest = dict(old.get("fest") or {}); okn = 0; years = (today.year, today.year + 1)
+    for slug, url, key in FRUIT_SRC:
+        prev = src.get(url, {})
+        try:
+            text = page_text(url)
+            need(key in text, "網頁上找不到關鍵字，可能不是原本那一頁")
+            toks = fruit_tokens(text)
+            need(toks, "網頁上找不到寫期間的字")
+            fp = hashlib.sha1("|".join(toks).encode("utf-8")).hexdigest()[:12]
+            changed = today.isoformat() if prev.get("fp") and prev["fp"] != fp else prev.get("changed", "")     # 第一次讀到只記指紋，不算「改過」
+            src[url] = dict(r=slug, ok=True, fp=fp, n=len(toks), changed=changed, error="")
+            okn += 1
+        except Exception as e:     # 讀不到：指紋和上次變動的日期都留著
+            src[url] = dict(r=slug, ok=False, fp=prev.get("fp", ""), n=prev.get("n", 0), changed=prev.get("changed", ""), error=f"{type(e).__name__}: {e}"[:120])
+    for slug, url, key in FRUIT_FEST:
+        prev = fest.get(slug, {})
+        try:
+            text = page_text(url)
+            need(key in text, "網頁上找不到關鍵字，可能不是原本那一頁")
+            found = matsuri_dates(text, years); seen = dict(prev.get("seen", {}))
+            for d in found: seen.setdefault(d, today.isoformat())
+            fest[slug] = dict(url=url, ok=True, dates=found, seen={d: seen[d] for d in found}, error="")
+            okn += 1
+        except Exception as e:
+            fest[slug] = dict(url=url, ok=False, dates=prev.get("dates", []), seen=prev.get("seen", {}), error=f"{type(e).__name__}: {e}"[:120])
+    src = {u: v for u, v in src.items() if u in {x[1] for x in FRUIT_SRC}}; fest = {k: v for k, v in fest.items() if k in {x[0] for x in FRUIT_FEST}}
+    need(okn >= 8, f"水果的來源網頁只讀到 {okn} 個")
+    return dict(src=src, fest=fest), okn
+
+
 def rec_hits(slug, name, texts):
     words = [w.translate(REC_SAME) for w in [name] + REC_ALSO.get(slug, [])]
     bad = REC_NOT.get(slug, [])
@@ -590,9 +649,10 @@ SOURCES = [  # id, 檔名, 函式, 多久查一次, 說明
     ("kr_pheno", "kr_pheno.json", src_kr_pheno, "花季每天查，其他月份每週查", "韓國首爾、釜山、大邱、濟州的櫻花、銀杏、楓葉歷年日期（韓國氣象廳）"),
     ("hanabi", "hanabi_watch.json", src_hanabi, "每天查，主辦單位通常春天公布", "煙火大會主辦單位網頁上出現的日期（日本 13 場、韓國 2 場）"),
     ("matsuri", "matsuri_watch.json", src_matsuri, "每天查，各主辦單位公布的時間不一樣", "祭典和節慶主辦單位網頁上出現的日期（日本 35 個、韓國 6 個）"),
+    ("fruit", "fruit_watch.json", src_fruit, "每天查，採果期每年大致相同", "水果採果期的官方來源網頁有沒有改（16 頁），和 5 個水果節主辦單位網頁上出現的日期"),
     ("rec_words", "rec_words.json", src_rec_words, "每週查一次", "推薦連結的搜尋字：Klook、Trip.com 搜尋結果夠不夠、對不對"),
 ]
-SOFT = {"rec_words", "kr_pheno", "hanabi", "matsuri"}   # 不是網站的主要資料：連續失敗 10 天才報錯
+SOFT = {"rec_words", "kr_pheno", "hanabi", "matsuri", "fruit"}   # 不是網站的主要資料：連續失敗 10 天才報錯
 
 
 def main():
