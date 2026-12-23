@@ -913,7 +913,70 @@ def src_outlook(old, today):
     return out, sum(len(t["temp"]) + len(t["snow"]) for v in out.values() for t in v["terms"])
 
 
+
+def src_probe(old, today):
+    """暫時用：看台灣幾個官方資料源的格式（確認後移除）。"""
+    import zipfile
+    out = {}
+    def tryit(k, f):
+        try: out[k] = f()
+        except Exception as e: out[k] = f"ERR {type(e).__name__}: {e}"[:300]
+    def ev(lang):
+        b = get_bytes(f"https://media.taiwan.net.tw/XMLReleaseAll_public/v2.0/{lang}/Event-json.zip", tries=1)
+        if b is None: return "404"
+        z = zipfile.ZipFile(io.BytesIO(b)); names = z.namelist()
+        d = json.loads(z.read(names[0]).decode("utf-8-sig"))
+        top = list(d.keys()) if isinstance(d, dict) else f"list{len(d)}"
+        rows = d
+        while isinstance(rows, dict):
+            k = next((k for k, v in rows.items() if isinstance(v, (list, dict))), None)
+            if k is None: break
+            rows = rows[k]
+        if not isinstance(rows, list): return dict(files=names, top=top, raw=str(d)[:600])
+        def g(r, *ks):
+            for k in ks:
+                if r.get(k): return r[k]
+            return ""
+        y27 = [r for r in rows if str(g(r, "StartDateTime", "Start", "StartTime"))[:4] == "2027" or str(g(r, "EndDateTime", "End", "EndTime"))[:4] == "2027"]
+        return dict(files=names, top=top, n=len(rows), keys=sorted(rows[0].keys()), first=[json.dumps(r, ensure_ascii=False)[:900] for r in rows[:2]], n2027=len(y27),
+                    s2027=[[g(r, "EventName", "Name"), str(g(r, "StartDateTime", "Start"))[:10], str(g(r, "EndDateTime", "End"))[:10], str(g(r, "LocatedCities", "Region", "City"))[:20]] for r in y27[:60]],
+                    maxstart=max(str(g(r, "StartDateTime", "Start"))[:10] for r in rows))
+    for lang in ("Zh_tw", "En", "Ja", "Ko", "en", "ja", "En_us", "Ja_jp", "Zh_cn"):
+        tryit("ev_" + lang, lambda lang=lang: ev(lang))
+    def cal():
+        b = get_bytes("https://media.taiwan.net.tw/od/01_PRD/" + urllib.parse.quote("臺灣觀光雙年曆遊客量、觀光收益及產值等.csv"), tries=1)
+        if b is None: return "404"
+        for enc in ("utf-8-sig", "cp950", "utf-16"):
+            try: t = b.decode(enc); break
+            except Exception: t = None
+        if t is None: return dict(bytes=len(b), head=str(b[:200]))
+        L = t.splitlines()
+        return dict(enc=enc, n=len(L), head=L[:12], tail=L[-6:], y=sorted({m for l in L for m in re.findall(r"1\d\d年|20\d\d", l)})[:20])
+    tryit("cal", cal)
+    def page(u, pats, enc="utf-8"):
+        t = get(u, enc, tries=1)
+        o = dict(len=len(t), title=(re.search(r"<title>(.*?)</title>", t, re.S) or [0, ""])[1][:80], scripts=re.findall(r'src="([^"]+\.js[^"]*)"', t)[:25])
+        for p_ in pats:
+            m = re.search(p_, t)
+            o["at_" + p_] = re.sub(r"\s+", " ", t[max(0, m.start() - 300):m.start() + 1200]) if m else None
+        return o
+    tryit("cwa_mm", lambda: page("https://www.cwa.gov.tw/V8/C/C/Statistics/monthlymean.html", ["<table", "臺北", "Sta"]))
+    tryit("cwa_mm_e", lambda: page("https://www.cwa.gov.tw/V8/E/C/Statistics/monthlymean.html", ["<table", "Taipei"]))
+    tryit("tdb", lambda: page("https://rdc28.cwa.gov.tw/TDB/public/warning_typhoon_list/", ["<table", "<tr", "1958", "2025"]))
+    tryit("tdb2", lambda: page("https://rdc28.cwa.gov.tw/TDB/public/typhoon_list/", ["<table", "<tr"]))
+    def dg(i):
+        t = get(f"https://data.gov.tw/api/v2/rest/dataset/{i}", tries=1)
+        return t[:1800]
+    for i in (8120, 7778, 42792, 38130):
+        tryit(f"dg_{i}", lambda i=i: dg(i))
+    def moa():
+        t = get("https://data.moa.gov.tw/Service/OpenData/FromM/ProductProducePlaceData.aspx", tries=1)
+        return t[:1500]
+    tryit("moa", moa)
+    return out, len(out)
+
 SOURCES = [  # id, 檔名, 函式, 多久查一次, 說明
+    ("probe", "_probe.json", src_probe, "暫時", "暫時"),
     ("pheno", "pheno.json", src_pheno, "每天查，氣象廳每年更新一次", "櫻花、楓葉、銀杏、梅、紫陽花、芒草歷年日期"),
     ("season", "season_sakura.json", src_season, "每天查，花季期間每天有新觀測", "今年櫻花開花與滿開觀測"),
     ("snow", "snow_now.json", src_snow, "每天查，氣象廳每小時更新", "全日本現在積雪深度與平年比"),
