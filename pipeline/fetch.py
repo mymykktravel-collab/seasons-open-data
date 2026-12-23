@@ -1,0 +1,331 @@
+#!/usr/bin/env python3
+"""四季旅遊哪天去：每天自動抓資料。只用 Python 標準函式庫，不呼叫任何 AI。
+
+用法：python3 fetch.py <輸出資料夾> [--only id,id] [--fixtures 資料夾] [--today YYYY-MM-DD]
+
+每個資料源都走同一條路：抓 → 解析 → 檢查 → 通過才覆蓋舊檔。
+檢查沒過就保留上一次的好檔，把原因寫進 status.json，網站照舊用舊資料。
+同一個資料源連續 3 天失敗，程式才回傳錯誤（GitHub 會寄信）。
+"""
+import csv, datetime as dt, hashlib, html.parser, io, json, pathlib, re, sys, time, urllib.error, urllib.parse, urllib.request
+
+UA = "Mozilla/5.0 (compatible; seasons-data-fetch/1.0)"
+JMA = "https://www.data.jma.go.jp"
+# 生物季節觀測累年值 CSV 的編號（氣象廳，每年更新一次）
+PHENO = {"001": "ume", "004": "sakura_kaika", "005": "sakura_mankai", "009": "ajisai", "011": "susuki", "013": "icho_koyo", "015": "kaede_koyo"}
+FIX = None
+
+
+def get(url, enc="utf-8", tries=2):
+    if FIX:  # 測試用：改讀本機樣本檔
+        return (FIX / re.sub(r"[^A-Za-z0-9_.]", "_", url.split("//", 1)[1])).read_bytes().decode(enc)
+    err = None
+    for i in range(tries):
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept-Language": "ja,en;q=0.5"})
+            with urllib.request.urlopen(req, timeout=25) as r:
+                return r.read().decode(enc, errors="replace")
+        except Exception as e:  # 網路錯誤：等一下再試
+            err = e
+            time.sleep(3 * (i + 1))
+    raise RuntimeError(f"抓不到 {url}: {err}")
+
+
+def get_bytes(url, tries=2):
+    if FIX:
+        f = FIX / re.sub(r"[^A-Za-z0-9_.]", "_", url.split("//", 1)[1])
+        return f.read_bytes() if f.exists() else None
+    err = None
+    for i in range(tries):
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": UA}), timeout=60) as r:
+                return r.read()
+        except urllib.error.HTTPError as e:
+            if e.code == 404: return None  # 還沒公布
+            err = e
+        except Exception as e:
+            err = e
+        time.sleep(3 * (i + 1))
+    raise RuntimeError(f"抓不到 {url}: {err}")
+
+
+def runs(off, named, year):
+    """連續 3 天以上放假、而且裡面有節日的區間 = 連假。off 是放假日集合，named 是 {日期: 節日名}。"""
+    out, d = [], dt.date(year, 1, 1) - dt.timedelta(days=3)
+    end = dt.date(year + 1, 1, 3)
+    while d <= end:
+        if d.isoformat() in off:
+            e = d
+            while (e + dt.timedelta(days=1)).isoformat() in off: e += dt.timedelta(days=1)
+            names = [named[x.isoformat()] for x in (d + dt.timedelta(days=i) for i in range((e - d).days + 1)) if x.isoformat() in named]
+            if (e - d).days >= 2 and names and e.year >= year and d.year <= year:
+                out.append([d.isoformat(), e.isoformat(), names[0]])
+            d = e
+        d += dt.timedelta(days=1)
+    return out
+
+
+def weekends(year):
+    d, out = dt.date(year - 1, 12, 25), set()
+    while d <= dt.date(year + 1, 1, 7):
+        if d.weekday() >= 5: out.add(d.isoformat())
+        d += dt.timedelta(days=1)
+    return out
+
+
+def need(cond, msg):
+    if not cond:
+        raise ValueError(msg)
+
+
+# ---------- 1. 氣象廳 生物季節觀測（櫻花、楓葉、銀杏、梅、紫陽花、芒草的歷年日期） ----------
+def src_pheno(old, today):
+    out = {}
+    for no, key in PHENO.items():
+        rows = list(csv.reader(io.StringIO(get(f"{JMA}/sakura/data/ruinenchi/{no}.csv", "shift_jis"))))
+        need(len(rows) > 60 and rows[0][0].strip() == str(int(no)), f"{no}.csv 格式變了")
+        head = [h.strip() for h in rows[1]]
+        ycol = {int(h): i for i, h in enumerate(head) if re.fullmatch(r"(19|20)\d\d", h)}
+        ncol = head.index("平年値")
+        st = {}
+        for r in rows[2:]:
+            if len(r) <= ncol or not r[1].strip():
+                continue
+            name = r[1].replace("\u3000", "").strip()
+            vals = {str(y): int(r[i]) for y, i in ycol.items() if r[i].strip().isdigit() and int(r[i]) > 0}
+            st[name] = dict(y=vals, avg=int(r[ncol]) if r[ncol].strip().isdigit() else 0)
+        need(len(st) >= 50, f"{no}.csv 只有 {len(st)} 個地點")
+        out[key] = dict(no=no, title=rows[0][1].strip(), stations=st)
+    # 已知的官方數字當錨點：東京櫻花開花 2021 = 3/14、2025 = 3/24
+    tk = out["sakura_kaika"]["stations"]["東京"]["y"]
+    need(tk.get("2021") == 314 and tk.get("2025") == 324, "東京櫻花開花日和已知數字不符")
+    if old:  # 新檔的年份數不能比舊檔少
+        for k in out:
+            a = sum(len(s["y"]) for s in old.get(k, {}).get("stations", {}).values())
+            b = sum(len(s["y"]) for s in out[k]["stations"].values())
+            need(b >= a, f"{k} 的資料筆數變少（{a} → {b}）")
+    return out, sum(len(s["y"]) for k in out for s in out[k]["stations"].values())
+
+
+# ---------- 2. 氣象廳 今年的櫻花開花、滿開觀測（花季期間每天更新） ----------
+class _Rows(html.parser.HTMLParser):
+    def __init__(self):
+        super().__init__(); self.rows = []; self.cur = None; self.cell = None; self.title = ""; self._t = False
+    def handle_starttag(self, tag, a):
+        if tag == "tr": self.cur = []
+        elif tag in ("td", "th") and self.cur is not None: self.cell = []
+        elif tag == "title": self._t = True
+    def handle_endtag(self, tag):
+        if tag in ("td", "th") and self.cell is not None:
+            self.cur.append(re.sub(r"\s+", "", "".join(self.cell))); self.cell = None
+        elif tag == "tr" and self.cur is not None:
+            self.rows.append(self.cur); self.cur = None
+        elif tag == "title": self._t = False
+    def handle_data(self, d):
+        if self.cell is not None: self.cell.append(d)
+        if self._t: self.title += d
+
+
+def _md(s):
+    m = re.fullmatch(r"(\d+)月(\d+)日", s)
+    return int(m.group(1)) * 100 + int(m.group(2)) if m else 0
+
+
+def src_season(old, today):
+    out = {}
+    for kind in ("kaika", "mankai"):
+        p = _Rows(); p.feed(get(f"{JMA}/sakura/data/sakura_{kind}.html"))
+        m = re.search(r"(20\d\d)年", p.title)
+        need(m, f"sakura_{kind}.html 標題沒有年份")
+        st = {}
+        for r in p.rows:  # 地点名 | 観測日 | 平年差 | 平年日 | 昨年差 | 昨年日 | 種類
+            if len(r) >= 6 and _md(r[3]):
+                st[r[0]] = dict(obs=_md(r[1]), avg=_md(r[3]), last=_md(r[5]))
+        need(len(st) >= 40, f"sakura_{kind}.html 只讀到 {len(st)} 個地點")
+        out[kind] = dict(year=int(m.group(1)), stations=st)
+    need(out["kaika"]["stations"].get("東京", {}).get("avg") == 324, "東京開花平年日不是 3/24，版面可能變了")
+    return out, sum(1 for k in out for s in out[k]["stations"].values() if s["obs"])
+
+
+# ---------- 3. 氣象廳 現在的積雪深度（每小時更新，我們每天存一筆，累積成自己的每日歷史） ----------
+def src_snow(old, today):
+    rows = list(csv.reader(io.StringIO(get(f"{JMA}/stats/data/mdrr/snc_rct/alltable/snc00_rct.csv", "shift_jis"))))
+    head = rows[0]
+    need(len(head) >= 12 and "現在の積雪の深さ(cm)" in head, "積雪 CSV 欄位變了")
+    ci, pi, ni = head.index("現在の積雪の深さ(cm)"), head.index("現在の積雪の深さの平年比（%）"), head.index("日平年値")
+    st, stamp = {}, ""
+    for r in rows[1:]:
+        if len(r) <= ni: continue
+        name = r[2].split("（")[0].strip()
+        stamp = f"{r[4]}-{int(r[5]):02d}-{int(r[6]):02d} {int(r[7]):02d}:00"
+        num = lambda x: int(x) if x.strip().lstrip("-").isdigit() else None
+        st[f"{r[1]}|{name}"] = dict(cm=num(r[ci]), pct=num(r[pi]), avg=num(r[ni]))
+    need(len(st) >= 200, f"積雪 CSV 只有 {len(st)} 個地點")
+    need(abs((dt.date.fromisoformat(stamp[:10]) - today).days) <= 2, f"積雪資料時間 {stamp} 不是最近的")
+    return dict(time=stamp, stations=st), sum(1 for s in st.values() if s["cm"])
+
+
+# ---------- 4. 東京迪士尼 官方每日票價與營業時間（園方會陸續公布、調整） ----------
+def src_tdr(old, today):
+    out = dict(old or {}); out.setdefault("tdl", {}); out.setdefault("tds", {}); out.setdefault("changes", [])
+    seen = 0
+    for k in range(7):
+        ym = f"{today.year + (today.month - 1 + k) // 12}{(today.month - 1 + k) % 12 + 1:02d}"
+        for park in ("tdl", "tds"):
+            page = get(f"https://www.tokyodisneyresort.jp/{park}/ticket/index/{ym}")
+            m = re.search(r"var\s+ticketPopup\s*=\s*(?=\{)", page)
+            if not m: continue  # 這個月還沒公布
+            for day, v in json.JSONDecoder().raw_decode(page, m.end())[0].items():
+                d = v.get(park) or {}
+                try:
+                    txt = d["info"]["G1"]["list"]["T1"]["ageText"]
+                    yen = int(re.search(r"大人[:：]\s*[￥¥]([\d,]+)", txt).group(1).replace(",", ""))
+                except Exception:
+                    continue
+                need(5000 <= yen <= 30000, f"{park} {day} 票價 {yen} 不合理")
+                iso = f"{day[:4]}-{day[4:6]}-{day[6:]}"
+                rec = dict(yen=yen, open=d.get("openTime", {}).get("open", ""), close=d.get("openTime", {}).get("close", ""))
+                prev = out[park].get(iso)
+                if prev and prev["yen"] != yen:  # 記下園方改價
+                    out["changes"].append([today.isoformat(), park, iso, prev["yen"], yen])
+                out[park][iso] = rec; seen += 1
+            time.sleep(1.5)  # 慢慢抓，不給對方添麻煩
+    need(seen >= 50, f"迪士尼只讀到 {seen} 天的票價")
+    return out, seen
+
+
+# ---------- 5. 日本內閣府 國定假日 CSV（每年公布下一年） ----------
+def src_jp_holidays(old, today):
+    rows = list(csv.reader(io.StringIO(get("https://www8.cao.go.jp/chosei/shukujitsu/syukujitsu.csv", "shift_jis"))))
+    out = {}
+    for r in rows[1:]:
+        m = re.fullmatch(r"(\d{4})/(\d{1,2})/(\d{1,2})", r[0].strip()) if r else None
+        if m: out[f"{m.group(1)}-{int(m.group(2)):02d}-{int(m.group(3)):02d}"] = r[1].strip()
+    need(len(out) >= 900 and out.get("2027-01-01") == "元日", "日本假日 CSV 內容不對")
+    return out, len(out)
+
+
+# ---------- 6. 台灣 行政院人事行政總處 辦公日曆表（官方 CSV，每年公布下一年） ----------
+TW_KNOWN = {  # 資料集頁面讀不到時的備用網址
+    2026: "https://www.dgpa.gov.tw/FileConversion?filename=dgpa/files/202506/a52331bd-a189-466b-b0f0-cae3062bbf74.csv&nfix=&name=115.csv",
+    2027: "https://www.dgpa.gov.tw/FileConversion?filename=dgpa/files/202607/f538b1ff-ba60-4c63-9477-10db8e6612d1.csv&nfix=&name=116.csv",
+}
+
+
+def src_tw_holidays(old, today):
+    out = dict(old or {})
+    try:  # 先從政府資料開放平臺找最新的檔案網址（新年度的檔案每年網址不同）
+        page = get("https://data.gov.tw/api/v2/rest/dataset/14718")
+    except Exception:
+        page = ""
+    found = {}
+    for m in re.finditer(r"https://www\.dgpa\.gov\.tw/FileConversion\?filename=(dgpa/files/\d+/[0-9a-f-]+\.csv)[^\"\\\s]*", page):
+        url = m.group(0).replace("&amp;", "&")
+        name = urllib.parse.unquote(url)
+        y = re.search(r"name=(\d{3})", name)
+        if y and "Google" not in name:
+            found[int(y.group(1)) + 1911] = "https://www.dgpa.gov.tw/FileConversion?filename=" + m.group(1) + "&nfix=&name=cal.csv"  # 後面的檔會蓋掉前面的（更新版）
+    got = 0
+    for year in (today.year, today.year + 1):
+        url = found.get(year) or TW_KNOWN.get(year)
+        if not url: continue
+        raw = get_bytes(url)
+        if not raw: continue
+        rows = list(csv.reader(io.StringIO(raw.decode("utf-8-sig", errors="replace"))))
+        need(rows and rows[0][:3] == ["西元日期", "星期", "是否放假"], f"台灣 {year} 辦公日曆表欄位變了")
+        off, named = set(), {}
+        for r in rows[1:]:
+            if len(r) < 3 or not re.fullmatch(r"\d{8}", r[0]): continue
+            iso = f"{r[0][:4]}-{r[0][4:6]}-{r[0][6:]}"
+            if r[2].strip() == "2": off.add(iso)
+            if len(r) > 3 and r[3].strip() and r[2].strip() == "2" and r[3].strip() != "補假": named[iso] = r[3].strip()
+        need(len(rows) >= 365 and 105 <= len(off) <= 130 and all(x.startswith(str(year)) for x in off), f"台灣 {year} 放假天數 {len(off)} 不合理")
+        out[str(year)] = dict(off=sorted(off), named=named, runs=runs(off | {x for x in weekends(year) if not x.startswith(str(year))}, named, year))
+        got += 1
+    need(got >= 1, "台灣辦公日曆表一年都沒抓到")
+    if "2027" in out:  # 已知的官方日期當錨點
+        need(out["2027"]["named"].get("2027-06-09") == "端午節" and out["2027"]["named"].get("2027-09-15") == "中秋節", "台灣 2027 端午或中秋日期不符")
+    return out, sum(len(v["off"]) for v in out.values())
+
+
+# ---------- 7. 韓國公休日（開源資料庫 Nager.Date，不需金鑰；韓國官方入口只開放韓國國民申請） ----------
+def src_kr_holidays(old, today):
+    out = dict(old or {})
+    for year in (today.year, today.year + 1):
+        j = json.loads(get(f"https://date.nager.at/api/v3/PublicHolidays/{year}/KR"))
+        named = {h["date"]: h["localName"] for h in j if "Public" in (h.get("types") or ["Public"])}
+        need(10 <= len(named) <= 25, f"韓國 {year} 只有 {len(named)} 個公休日")
+        out[str(year)] = dict(named=named, runs=runs(set(named) | weekends(year), named, year))
+    if "2027" in out:  # 和韓國政府公布的 2027 年月曆要項比對
+        r = {(a, b) for a, b, _ in out["2027"]["runs"]}
+        need(("2027-02-06", "2027-02-09") in r and ("2027-09-14", "2027-09-16") in r, "韓國 2027 春節或中秋連假和官方公布不符")
+    return out, sum(len(v["named"]) for v in out.values())
+
+
+# ---------- 8. 富士市公所 富士山能見度紀錄（每年一份 PDF；這裡只偵測有沒有新的一份，數字由人核對後更新） ----------
+def src_fuji(old, today):
+    out = dict(old or {})
+    for year in (today.year - 1, today.year):
+        raw = get_bytes(f"https://www.city.fuji.shizuoka.jp/documents/7545/fujisan-kiroku{year}.pdf")
+        if not raw or raw[:5] != b"%PDF-": continue
+        sha = hashlib.sha256(raw).hexdigest()[:12]
+        if out.get(str(year), {}).get("sha") != sha:
+            out[str(year)] = dict(sha=sha, seen=today.isoformat(), bytes=len(raw))
+    need(out, "富士山能見度紀錄一份都沒抓到")
+    return out, len(out)
+
+
+# 東京迪士尼官網不回應機房連線（2026-12-23 實測逾時），所以不放進每天的自動清單。
+# 要更新時在一般網路的電腦上跑：python3 fetch.py <輸出資料夾> --only tdr
+MANUAL = [("tdr", "tdr.json", src_tdr, "官網擋機房連線，改由一般網路更新", "東京迪士尼兩園每日票價與營業時間")]
+
+SOURCES = [  # id, 檔名, 函式, 多久查一次, 說明
+    ("pheno", "pheno.json", src_pheno, "每天查，氣象廳每年更新一次", "櫻花、楓葉、銀杏、梅、紫陽花、芒草歷年日期"),
+    ("season", "season_sakura.json", src_season, "每天查，花季期間每天有新觀測", "今年櫻花開花與滿開觀測"),
+    ("snow", "snow_now.json", src_snow, "每天查，氣象廳每小時更新", "全日本現在積雪深度與平年比"),
+    ("jp_holidays", "holidays_jp.json", src_jp_holidays, "每天查，內閣府每年更新", "日本國定假日"),
+    ("tw_holidays", "holidays_tw.json", src_tw_holidays, "每天查，人事行政總處每年公布", "台灣辦公日曆表與連假"),
+    ("kr_holidays", "holidays_kr.json", src_kr_holidays, "每天查，每年更新", "韓國公休日與連假"),
+    ("fuji", "fuji.json", src_fuji, "每天查，富士市每年一份", "富士山能見度紀錄（偵測新年度檔案）"),
+]
+
+
+def main():
+    global FIX
+    a = sys.argv[1:]
+    out = pathlib.Path(a[0]); out.mkdir(parents=True, exist_ok=True); (out / "history").mkdir(exist_ok=True)
+    only = a[a.index("--only") + 1].split(",") if "--only" in a else None
+    FIX = pathlib.Path(a[a.index("--fixtures") + 1]) if "--fixtures" in a else None
+    today = dt.date.fromisoformat(a[a.index("--today") + 1]) if "--today" in a else (dt.datetime.utcnow() + dt.timedelta(hours=9)).date()
+    sp = out / "status.json"
+    status = json.loads(sp.read_text(encoding="utf-8")) if sp.exists() else {}
+    bad = 0
+    for sid, fn, fun, cadence, desc in SOURCES + MANUAL:
+        if (sid not in only) if only else (sid in [m[0] for m in MANUAL]): continue
+        f = out / fn
+        norm = lambda x: json.dumps(x, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+        old = json.loads(f.read_text(encoding="utf-8")) if f.exists() else None
+        old_txt = norm(old) if old is not None else None  # 先記下舊內容，函式可能會直接改 old
+        s = status.setdefault(sid, dict(fails=0, changed=""))
+        s.update(file=fn, cadence=cadence, desc=desc, checked=today.isoformat())
+        try:
+            data, n = fun(old, today)
+            txt = norm(data)
+            if txt != old_txt:
+                f.write_text(txt, encoding="utf-8"); s["changed"] = today.isoformat()
+            s.update(ok=True, fails=0, count=n, error="", sha=hashlib.sha256(txt.encode()).hexdigest()[:12])
+            if sid == "snow":  # 每天一行，累積自己的每日積雪歷史
+                h = out / "history" / f"snow_{today.year}.csv"
+                line = today.isoformat() + "," + ";".join(f"{k.split('|')[1]}={v['cm']}" for k, v in data["stations"].items() if v["cm"])
+                prev = h.read_text(encoding="utf-8").splitlines() if h.exists() else []
+                h.write_text("\n".join([x for x in prev if not x.startswith(today.isoformat())] + [line]) + "\n", encoding="utf-8")
+        except Exception as e:
+            s.update(ok=False, fails=s.get("fails", 0) + 1, error=f"{type(e).__name__}: {e}"[:300])
+            if s["fails"] >= 3: bad += 1
+        print(sid, "OK" if s["ok"] else "保留舊檔", s.get("count", ""), s.get("error", ""))
+    sp.write_text(json.dumps(status, ensure_ascii=False, indent=1, sort_keys=True), encoding="utf-8")
+    sys.exit(1 if bad else 0)
+
+
+if __name__ == "__main__":
+    main()
