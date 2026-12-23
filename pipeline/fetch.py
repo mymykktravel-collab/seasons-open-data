@@ -534,7 +534,8 @@ FRUIT_SRC = [("yoichi", "https://www.visit-hokkaido.jp/spot/detail_13137.html", 
 FRUIT_FEST = [("nonsan", "https://www.nonsan.go.kr/nsfestival/", "딸기"), ("hirosaki-hana", "https://www.hirosaki-kanko.or.jp/edit.html?id=cat02_spring_ringohana", "りんご"),
               ("katsunuma", "https://www.city.koshu.yamanashi.jp/docs/2026061800012/", "ぶどうまつり"), ("hirosaki-shukaku", "https://www.hirosaki-kanko.or.jp/edit.html?id=cat02_autumn_apple", "りんご"),
               ("jeju-expo", "https://agri.jeju.go.kr/agri/notice/press/news.htm?act=view&seq=62211", "감귤")]
-_FTOK = re.compile(r"\d{1,2}\s*月\s*(?:上旬|中旬|下旬|初旬|末)|\d{1,2}\s*月\s*(?:[~〜～\-–—―－‐]|から)\s*\d{1,2}\s*月|\d{1,2}\s*월\s*(?:상순|중순|하순|초|말)")
+_FJ = r"(?:上旬|中旬|下旬|初旬|末)"
+_FTOK = re.compile(r"\d{1,2}\s*月\s*" + _FJ + r"?\s*(?:[~〜～\-–—―－‐]|から)\s*\d{1,2}\s*月\s*" + _FJ + r"?|\d{1,2}\s*月\s*" + _FJ + r"|\d{1,2}\s*월\s*(?:상순|중순|하순|초|말)")
 
 
 def page_text(url, timeout=15):
