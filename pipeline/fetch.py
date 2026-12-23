@@ -7,7 +7,7 @@
 檢查沒過就保留上一次的好檔，把原因寫進 status.json，網站照舊用舊資料。
 同一個資料源連續 3 天失敗，程式才回傳錯誤（GitHub 會寄信）。
 """
-import csv, datetime as dt, hashlib, html.parser, io, json, pathlib, re, sys, time, urllib.error, urllib.parse, urllib.request
+import csv, datetime as dt, gzip, hashlib, html.parser, io, json, pathlib, re, sys, time, urllib.error, urllib.parse, urllib.request
 
 UA = "Mozilla/5.0 (compatible; seasons-data-fetch/1.0)"
 JMA = "https://www.data.jma.go.jp"
@@ -370,10 +370,10 @@ def src_kr_pheno(old, today):
 # 煙火大會的日期是主辦單位公布的，通常春天才公布。這裡只記「網頁上出現了哪些日期」，不判斷哪一個才是舉辦日：
 # 網站那邊會拿它和往年的規則（固定幾月幾號、幾月最後一個星期六）比對，對得上才標成官方已公布。
 # 一場一天只讀一次首頁，讀不到就沿用上一次的紀錄。
-HANABI = [("makomanai", "https://www.makomanai-hanabi.com/", "花火"), ("tenjin", "https://www.tenjinmatsuri.com/", "天神祭"), ("sumida", "https://www.sumidagawa-hanabi.com/", "隅田川"),
+HANABI = [("makomanai", "https://www.makomanai-hanabi.com/", "花火"), ("tenjin", "https://osakatemmangu.or.jp/saijireki/tjm", "天神祭"), ("sumida", "https://www.sumidagawa-hanabi.com/", "隅田川"),
           ("nagaoka", "https://nagaokamatsuri.com/", "長岡"), ("sendai", "https://sendai-tanabatahanabi.com/", "花火"), ("biwako", "https://www.biwako-visitors.jp/hanabi/", "花火"),
           ("aomori", "https://www.nebuta.jp/", "ねぶた"), ("kanmon", "https://kanmon-hanabi.love/", "花火"), ("suwako", "https://suwako-hanabi.com/", "花火"),
-          ("omagari", "https://www.oomagari-hanabi.com/", "花火"), ("atami", "https://www.ataminews.gr.jp/event/8/", "花火"), ("yodogawa", "https://www.yodohanabi.com/", "花火"),
+          ("omagari", "https://www.omagari-hanabi.com/", "花火"), ("atami", "https://www.ataminews.gr.jp/event/8/", "花火"), ("yodogawa", "https://www.yodohanabi.com/", "花火"),
           ("tsuchiura", "https://www.tsuchiura-hanabi.jp/", "花火"), ("seoul", "https://www.hanwhafireworks.com/", "불꽃"), ("busan", "https://www.bfo.or.kr/", "불꽃")]
 _HD = [(re.compile(r"(20\d\d)\s*[年년]\s*(\d{1,2})\s*[月월]\s*(\d{1,2})\s*[日일]"), None),
        (re.compile(r"令和\s*(\d{1,2})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日"), 2018),
@@ -388,6 +388,8 @@ def get_page(url):
     req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept-Language": "ja,ko;q=0.8,en;q=0.5"})
     with urllib.request.urlopen(req, timeout=25) as r:
         raw = r.read(); enc = r.headers.get_content_charset()
+    if raw[:2] == b"\x1f\x8b":     # 有些主機不管有沒有要求都回壓縮過的內容
+        raw = gzip.decompress(raw)
     if not enc:
         m = re.search(rb"charset=[\"']?([A-Za-z0-9_\-]+)", raw[:4000])
         enc = m.group(1).decode("ascii") if m else "utf-8"
