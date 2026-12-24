@@ -135,13 +135,13 @@
   "cadence": "每天查，各主辦單位公布的時間不一樣",
   "changed": "2026-12-24",
   "checked": "2026-12-24",
-  "count": 38,
+  "count": 37,
   "desc": "祭典和節慶主辦單位網頁上出現的日期（日本 35 個、韓國 6 個）",
   "error": "",
   "fails": 0,
   "file": "matsuri_watch.json",
   "ok": true,
-  "sha": "8f5ace591599"
+  "sha": "c6ce4b4eb736"
  },
  "outlook": {
   "cadence": "每天查，1 個月預報每週四、3 個月預報每月發表",
@@ -201,7 +201,7 @@
   "fails": 0,
   "file": "snow_now.json",
   "ok": true,
-  "sha": "a0d1a5744e06"
+  "sha": "cd8d52e629cb"
  },
  "tw_climate": {
   "cadence": "每天查，平均值約十年換一次",
