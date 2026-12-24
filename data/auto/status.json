@@ -1,4 +1,16 @@
 {
+ "fc_jwa": {
+  "cadence": "1 到 5 月、9 到 11 月每天查",
+  "changed": "2026-12-24",
+  "checked": "2026-12-24",
+  "count": 0,
+  "desc": "日本気象協会（tenki.jp 的發表單位）官網新聞稿：內文點名的城市的櫻花開花、滿開預測日，和紅葉見頃三個大區和平年比",
+  "error": "",
+  "fails": 0,
+  "file": "forecast_jwa.json",
+  "ok": true,
+  "sha": "18e6476e7456"
+ },
  "fc_koyo": {
   "cadence": "8 到 12 月每天查",
   "changed": "2026-12-24",
