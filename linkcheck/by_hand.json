@@ -1,0 +1,50 @@
+{
+ "https://www.changwon.go.kr/": {
+  "seen": "2026-12-24",
+  "why": "對機器回 404，瀏覽器正常（창원특례시）"
+ },
+ "https://4b1q.moa.gov.tw/upload/files/coa_4b1q_QA/8/各月份可供應之國產蔬菜、水果品項參考資料.pdf": {
+  "seen": "2026-12-24",
+  "why": "機房逾時，台灣瀏覽器 200 PDF"
+ },
+ "https://www.culture.taichung.gov.tw/3206093/post": {
+  "seen": "2026-12-24",
+  "why": "機房逾時，瀏覽器正常（臺中媽祖國際觀光文化節）"
+ },
+ "https://www.cwa.gov.tw/V8/E/C/Statistics/monthlymean.html": {
+  "seen": "2026-12-24",
+  "why": "對機器回 403，瀏覽器正常"
+ },
+ "https://www.tokyodisneyresort.jp/tdl/ticket/index/": {
+  "seen": "2026-12-24",
+  "why": "不接受機房連線，瀏覽器正常"
+ },
+ "https://rdc28.cwa.gov.tw/TDB/public/warning_typhoon_list/": {
+  "seen": "2026-12-24",
+  "why": "防火牆擋機器，瀏覽器正常（颱風資料庫）"
+ },
+ "https://taiwanbike.tw/": {
+  "seen": "2026-12-24",
+  "why": "防火牆擋機器，瀏覽器正常"
+ },
+ "https://www.eastcoast-nsa.gov.tw/teclandart/zh-tw": {
+  "seen": "2026-12-24",
+  "why": "防火牆擋機器，瀏覽器正常"
+ },
+ "https://www.erv-nsa.gov.tw/zh-tw/event/calendardetail/7045": {
+  "seen": "2026-12-24",
+  "why": "防火牆擋機器，瀏覽器正常"
+ },
+ "https://www.northguan-nsa.gov.tw/user/article.aspx?Lang=1&sno=04008941": {
+  "seen": "2026-12-24",
+  "why": "防火牆擋機器，瀏覽器正常"
+ },
+ "https://www.penghu-nsa.gov.tw/": {
+  "seen": "2026-12-24",
+  "why": "防火牆擋機器，瀏覽器正常"
+ },
+ "https://www.trimt-nsa.gov.tw/zh-tw/event/7965/": {
+  "seen": "2026-12-24",
+  "why": "防火牆擋機器，瀏覽器正常"
+ }
+}
