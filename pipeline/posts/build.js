@@ -6,7 +6,6 @@ const ROOT = path.resolve(__dirname, '../..'), ARG = process.argv.slice(2), opt 
 const RAW = 'https://raw.githubusercontent.com/mymykktravel-collab/seasons-open-data/main/';
 const CFG = JSON.parse(fs.readFileSync(path.join(__dirname, 'config.json'), 'utf8'));
 const TODAY = opt('--today') || new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
-const HUB = 'https://verifiedpromoday.com/t/';
 
 /* ---------- 小工具 ---------- */
 const addDays = (d, n) => new Date(Date.parse(d + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
@@ -25,7 +24,7 @@ function xLen(s) {
 const PICK = ['東京', '福岡', '京都', '大阪', '札幌'];
 const pick = e => PICK.map(j => e.cities.find(c => c.ja === j)).filter(Boolean).sort((a, b) => a.bloom < b.bloom ? -1 : a.bloom > b.bloom ? 1 : 0);
 
-/* ---------- 留言：網站連結＋優惠碼入口＋相關商品（各帳號自己的追蹤碼） ---------- */
+/* ---------- 留言：季節網站連結＋相關商品（各帳號自己的追蹤碼） ---------- */
 function product(theme, k, city) {
   const a = CFG.accounts[k];
   const p = (CFG.products[theme] || []).find(x => x.for.includes(k) && (!city || !x.city || x.city === city) && TODAY <= x.until && age(x.checked) <= CFG.product_days);
@@ -34,11 +33,11 @@ function product(theme, k, city) {
   if (!tail) return null;
   return { raw: p.url, link: p.url + (p.url.includes('?') ? '&' : '?') + tail, text: [p.text, age(p.checked) <= CFG.price_days ? p.price : '', p.tail].filter(Boolean).join(' ') };
 }
-const HUBT = { zh: '蕭貪優惠碼大全', en: 'Tested promo codes', ja: '使えるクーポンまとめ' };
+// M 12/24：留言裡兩個網站擇一放。預測文講的是哪天去，所以只放季節網站，不再放優惠碼大全。
 function comment(k, page, head, p) {
   const a = CFG.accounts[k];
   const site = `${page}?utm_source=${a.x ? 'x' : 'threads'}&utm_medium=social&utm_campaign=forecast&utm_content=${a.utm}`;
-  return lines([head, site, '', HUBT[a.lang], HUB + k + '/', p && '', p && p.text, p && p.link]);
+  return lines([head, site, p && '', p && p.text, p && p.link]);
 }
 
 /* ---------- 文案：版型是 M 12/24 核准的那一篇，三個語言同一個結構 ---------- */
