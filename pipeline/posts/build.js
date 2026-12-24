@@ -63,7 +63,7 @@ const SAKURA = {
       ...L.map((c, i) => i ? `${c.en}: ${mde(c.bloom)}, full ${mde(c.full)}` : `${c.en}: first bloom ${mde(c.bloom)}, full bloom ${mde(c.full)}`), '',
       mv.length ? 'Since last round: ' + mv.map(c => `${c.en} ${Math.abs(c.bloom_vs_prev)} days ${c.bloom_vs_prev < 0 ? 'earlier' : 'later'}`).join(', ') : null,
       `${Math.max(n, m)} of ${T} cities are ${n >= m ? 'earlier' : 'later'} than average` + (!short && Math.abs(far.bloom_vs_normal) >= 2 ? `, ${far.en} by ${Math.abs(far.bloom_vs_normal)} days` : ''), '',
-      short ? 'See how often your dates caught full bloom on "Go in Season". Link in the replies' : ['No dates yet? "Go in Season" shows how often your dates caught full bloom, plus holidays and flights. Link in the replies',
+      short ? 'See how often your dates caught full bloom on "Go in Season". Link in the replies' : ['No dates yet? "Go in Season" shows how often your dates caught full bloom, plus holidays. Link in the replies',
         'Before booking, check your dates in "Go in Season": how many of the last 30 years hit full bloom. Link in the replies'][a.v], '',
       `Japan Meteorological Corporation, ${mde(e.date)}.` + (e.next ? ` Next update ${mde(e.next)}` : ''),
       ['Which city would you pick?', 'Tokyo or Kyoto this spring?'][a.v].replace('this spring', e.year > +TODAY.slice(0, 4) ? 'next spring' : 'this spring')]);
@@ -123,8 +123,8 @@ function snowText(e, a) {
 
 /* ---------- 圖 ---------- */
 const FONTS = path.join(__dirname, 'node_modules/@fontsource'), A = f => 'file://' + path.join(__dirname, 'assets', f);
-const shell = (lang, vars, photo, pos, body) => `<!doctype html><html lang="${lang === 'zh' ? 'zh-Hant' : lang}"><meta charset=utf8><style>${['400', '700', '900'].map(w => `@import url("file://${FONTS}/noto-sans-${lang === 'ja' ? 'jp' : 'tc'}/${w}.css");`).join('')}
-*{box-sizing:border-box;margin:0}:root{${vars}}body{width:1080px;height:1350px;font-family:'Noto Sans ${lang === 'ja' ? 'JP' : 'TC'}';font-weight:700;background:var(--bg);color:var(--ink);display:flex;flex-direction:column;font-variant-numeric:tabular-nums}
+const shell = (lang, vars, photo, pos, body) => `<!doctype html><html lang="${lang === 'zh' ? 'zh-Hant' : lang}"><meta charset=utf8><style>${['tc', 'jp'].flatMap(f => ['400', '700', '900'].map(w => `@import url("file://${FONTS}/noto-sans-${f}/${w}.css");`)).join('')}
+*{box-sizing:border-box;margin:0}:root{${vars}}body{width:1080px;height:1350px;font-family:${lang === 'ja' ? "'Noto Sans JP','Noto Sans TC'" : "'Noto Sans TC','Noto Sans JP'"};font-weight:700;background:var(--bg);color:var(--ink);display:flex;flex-direction:column;font-variant-numeric:tabular-nums}
 .p{height:380px;background:url('${A(photo)}') ${pos}/cover;flex:none}main{flex:1;padding:40px 64px 44px;display:flex;flex-direction:column}
 h1{font-weight:900;font-size:${lang === 'zh' ? 76 : 66}px;line-height:1.18;letter-spacing:-1px}.s{font-size:32px;color:var(--sub);margin-top:10px}
 table{width:100%;border-collapse:collapse;margin-top:26px;flex:1}th{font-size:28px;color:var(--sub);text-align:left;padding:0 0 8px}
