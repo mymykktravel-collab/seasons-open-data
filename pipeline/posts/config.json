@@ -1,0 +1,33 @@
+{
+ "_note": "季節預測文的設定。accounts 用短代號（和優惠碼入口網址同一組）；products 的 checked 是最後一次在瀏覽器確認「可以訂」的日期，超過 price_days 天就不寫價格，超過 product_days 天就不放商品。hold＝先不發；allow＝超過 3 天的舊消息也發到指定日期為止。",
+ "price_days": 14,
+ "product_days": 45,
+ "allow": { "sakura-forecast-jmc-2027-r1": "2026-12-25" },
+ "hold": ["jma-outlook-1m-2026-12-24", "jma-outlook-3m-2026-12-22"],
+ "obs_cities": ["東京", "京都", "大阪", "福岡", "札幌"],
+ "accounts": {
+  "ns": { "lang": "zh", "utm": "niceshot1997", "v": 0, "cid": "26615", "aid": "132841" },
+  "nj": { "lang": "zh", "utm": "njtravel20", "v": 1, "cid": "28634", "aid": "147085" },
+  "w168": { "lang": "zh", "utm": "w168178888", "v": 2, "cid": "26588", "aid": "148528" },
+  "lt1": { "lang": "en", "utm": "lovetravel168178", "v": 0, "cid": "", "aid": "147936" },
+  "lt2": { "lang": "en", "utm": "lovetravel1129", "v": 1, "cid": "", "aid": "147935" },
+  "tjp": { "lang": "ja", "utm": "hitomitttttt", "v": 0, "cid": "28895", "aid": "148333" },
+  "xjp": { "lang": "ja", "utm": "hitomitttttt", "v": 0, "x": true, "cid": "28886", "aid": "148298" }
+ },
+ "products": {
+  "sakura": [
+   { "for": ["ns", "w168"], "city": "東京", "checked": "2026-12-24", "until": "2027-04-05", "url": "https://www.kkday.com/zh-tw/product/37603",
+     "text": "東京出發賞櫻一日遊 含燒肉吃到飽", "price": "每人 2200 多元起" },
+   { "for": ["nj"], "city": "東京", "checked": "2026-12-24", "until": "2027-03-31", "url": "https://www.klook.com/zh-TW/activity/191631/",
+     "text": "東京賞櫻一日遊 新宿御苑 千鳥淵 上野 隅田公園 目黑川一次走完", "price": "每人 1700 多元起" },
+   { "for": ["lt1", "lt2"], "city": "東京", "checked": "2026-12-24", "until": "2027-03-31", "url": "https://www.klook.com/en-US/activity/191631/",
+     "text": "One-day Tokyo tour of 5 cherry blossom spots, free cancellation up to 24 hours before" },
+   { "for": ["tjp", "xjp"], "city": "東京", "checked": "2026-12-24", "until": "2027-03-31", "url": "https://www.klook.com/ja/activity/191631/",
+     "text": "東京の桜名所5か所をめぐる1日ツアー" }
+  ],
+  "snow": [
+   { "for": ["ns", "nj", "w168"], "checked": "2026-12-24", "until": "2027-03-31", "url": "https://www.kkday.com/zh-tw/product/152445",
+     "text": "札幌國際滑雪場玩雪一日遊", "price": "每人 1700 多元", "tail": "4 天前可免費取消" }
+  ]
+ }
+}

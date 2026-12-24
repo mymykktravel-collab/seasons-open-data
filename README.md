@@ -21,3 +21,9 @@ This repository is not affiliated with any of the organisations above.
 - `data/auto/calendar.json`: when each publisher releases its forecasts (known dates, usual timing, next release when it has been announced). The hand-checked part lives in `pipeline/forecast_calendar.json`.
 
 A second workflow (`forecast-watch`) checks the forecast sources every hour during the Japanese daytime and saves only when something changed. The site itself makes no forecast of its own.
+
+## 預測文（posts.json）
+
+`feed.json` 有新的預測時，`pipeline/posts/build.js` 會畫好圖（`data/posts/<id>/`）、寫好各帳號的主文和留言，存成 `data/auto/posts.json`；雲端發文程式每 5 分鐘讀一次，沒發過的就發。
+設定都在 `pipeline/posts/config.json`：商品（`checked` 是最後確認可以訂的日期，太舊就不寫價格或不放）、`hold`（先不發的）、`allow`（舊消息例外發到哪一天）。
+已知的發表日由 `pipeline/release_wait.py` 每 2 到 3 分鐘看一次。
