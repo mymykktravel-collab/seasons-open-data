@@ -952,7 +952,7 @@ def jmc_koyo(raw):
 def _wni_article(url):
     raw = get_page(url); h = re.search(r"(?is)<h1[^>]*>(.*?)</h1>", raw); need(h, "新聞頁沒有標題")
     tm = re.search(r'<time[^>]+datetime="(\d{4}-\d\d-\d\d)', raw); need(tm, "新聞頁沒有發表時間")
-    body = raw[h.end():]; end = body.find("お天気ニュース"); body = re.sub(r"(?is)<(script|style).*?</\1>", "", body[:end] if end > 0 else body)
+    body = re.sub(r"(?is)<(script|style)\b.*?</\1>", "", raw[h.end():])
     return _cell(re.sub(r"(?i)<br\s*/?>", " ", h.group(1))), tm.group(1), html.unescape(re.sub(r"<[^>]+>", "", re.sub(r"(?i)<br\s*/?>|</p>|</div>|</h\d>", "\n", body)))
 
 def _wni_links(path, pat):
