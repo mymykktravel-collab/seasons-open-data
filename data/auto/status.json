@@ -15,13 +15,13 @@
   "cadence": "每天查，採果期每年大致相同",
   "changed": "2026-12-24",
   "checked": "2026-12-24",
-  "count": 19,
+  "count": 20,
   "desc": "水果採果期的官方來源網頁有沒有改（16 頁），和 5 個水果節主辦單位網頁上出現的日期",
   "error": "",
   "fails": 0,
   "file": "fruit_watch.json",
   "ok": true,
-  "sha": "5b2e0d79ef0d"
+  "sha": "ce57037519da"
  },
  "fuji": {
   "cadence": "每天查，富士市每年一份",
@@ -45,7 +45,7 @@
   "fails": 0,
   "file": "hanabi_watch.json",
   "ok": true,
-  "sha": "18c80b83c475"
+  "sha": "c5dcaa08c807"
  },
  "jp_holidays": {
   "cadence": "每天查，內閣府每年更新",
@@ -87,13 +87,13 @@
   "cadence": "每天查，各主辦單位公布的時間不一樣",
   "changed": "2026-12-24",
   "checked": "2026-12-24",
-  "count": 35,
+  "count": 38,
   "desc": "祭典和節慶主辦單位網頁上出現的日期（日本 35 個、韓國 6 個）",
   "error": "",
   "fails": 0,
   "file": "matsuri_watch.json",
   "ok": true,
-  "sha": "c6856b8a8634"
+  "sha": "8f5ace591599"
  },
  "outlook": {
   "cadence": "每天查，1 個月預報每週四、3 個月預報每月發表",
@@ -209,10 +209,10 @@
   "checked": "2026-12-24",
   "count": 164,
   "desc": "最近 30 年有發警報的颱風，照月份統計（中央氣象署颱風資料庫）",
-  "error": "URLError: <urlopen error timed out>",
-  "fails": 1,
+  "error": "",
+  "fails": 0,
   "file": "tw_typhoon.json",
-  "ok": false,
+  "ok": true,
   "sha": "1cb68402bb00"
  },
  "usj": {
