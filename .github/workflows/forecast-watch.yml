@@ -1,0 +1,38 @@
+# 白天每小時看一次有沒有新的預測：櫻花預測（日本気象株式会社）、氣象廳季節預報、櫻花開花觀測。
+# 有變才存檔、才通知網站重建；feed.json 會多一則，給發文的程式讀。全程不用 AI。
+name: forecast-watch
+on:
+  schedule:
+    - cron: "50 0-11 * * *"   # 日本時間 09:50 到 20:50，每小時一次（每天清晨的完整更新在 daily-data）
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: daily-data-${{ github.ref }}
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: 看預測有沒有新的
+        run: python3 pipeline/fetch.py data/auto --only forecast,outlook,season --watch
+        continue-on-error: true
+      - name: 有變才存檔
+        id: save
+        run: |
+          git config user.name "data-bot"
+          git config user.email "data-bot@users.noreply.github.com"
+          git add data/auto
+          if git diff --cached --quiet; then
+            echo "沒有新的"; echo "changed=0" >> "$GITHUB_OUTPUT"
+          else
+            git commit -m "forecast: $(date -u +%FT%H:%MZ)"
+            git push
+            echo "changed=1" >> "$GITHUB_OUTPUT"
+          fi
+      - name: 有變才通知網站重建
+        if: steps.save.outputs.changed == '1' && github.ref == 'refs/heads/main'
+        env:
+          HOOK: ${{ secrets.SITE_DEPLOY_HOOK }}
+        run: |
+          if [ -n "$HOOK" ]; then curl -fsS -o /dev/null -X POST "$HOOK" && echo "已通知網站重建"; else echo "還沒設定網站重建網址，略過"; fi

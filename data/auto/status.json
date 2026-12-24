@@ -15,13 +15,13 @@
   "cadence": "每天查，採果期每年大致相同",
   "changed": "2026-12-24",
   "checked": "2026-12-24",
-  "count": 20,
+  "count": 19,
   "desc": "水果採果期的官方來源網頁有沒有改（16 頁），和 5 個水果節主辦單位網頁上出現的日期",
   "error": "",
   "fails": 0,
   "file": "fruit_watch.json",
   "ok": true,
-  "sha": "ce57037519da"
+  "sha": "5b2e0d79ef0d"
  },
  "fuji": {
   "cadence": "每天查，富士市每年一份",
@@ -45,7 +45,7 @@
   "fails": 0,
   "file": "hanabi_watch.json",
   "ok": true,
-  "sha": "c5dcaa08c807"
+  "sha": "18c80b83c475"
  },
  "jp_holidays": {
   "cadence": "每天查，內閣府每年更新",
@@ -87,13 +87,13 @@
   "cadence": "每天查，各主辦單位公布的時間不一樣",
   "changed": "2026-12-24",
   "checked": "2026-12-24",
-  "count": 38,
+  "count": 35,
   "desc": "祭典和節慶主辦單位網頁上出現的日期（日本 35 個、韓國 6 個）",
   "error": "",
   "fails": 0,
   "file": "matsuri_watch.json",
   "ok": true,
-  "sha": "e082887aba31"
+  "sha": "c6856b8a8634"
  },
  "outlook": {
   "cadence": "每天查，1 個月預報每週四、3 個月預報每月發表",
@@ -105,7 +105,7 @@
   "fails": 0,
   "file": "outlook.json",
   "ok": true,
-  "sha": "3b516027ff4a"
+  "sha": "7d8e2d50c4ea"
  },
  "pheno": {
   "cadence": "每天查，氣象廳每年更新一次",
@@ -147,13 +147,13 @@
   "cadence": "每天查，氣象廳每小時更新",
   "changed": "2026-12-24",
   "checked": "2026-12-24",
-  "count": 107,
+  "count": 103,
   "desc": "全日本現在積雪深度與平年比",
   "error": "",
   "fails": 0,
   "file": "snow_now.json",
   "ok": true,
-  "sha": "9245dc62b224"
+  "sha": "c84442df6eb6"
  },
  "tw_climate": {
   "cadence": "每天查，平均值約十年換一次",
@@ -209,10 +209,10 @@
   "checked": "2026-12-24",
   "count": 164,
   "desc": "最近 30 年有發警報的颱風，照月份統計（中央氣象署颱風資料庫）",
-  "error": "",
-  "fails": 0,
+  "error": "URLError: <urlopen error timed out>",
+  "fails": 1,
   "file": "tw_typhoon.json",
-  "ok": true,
+  "ok": false,
   "sha": "1cb68402bb00"
  },
  "usj": {
