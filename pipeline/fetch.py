@@ -1038,6 +1038,81 @@ def src_fc_wni(old, today):
     old = old or {}
     return _soft_done(dict(sakura=_try(old, "sakura", today, (1, 2, 3, 4), lambda p: wni_sakura(p, today)), koyo=_try(old, "koyo", today, (9, 10, 11), lambda p: wni_koyo(p, today))))
 
+JWA = "https://www.jwa.or.jp"
+JWA_CITY = {  # 日本気象協会新聞稿內文會點名、上面 CITY 沒有的氣象台：(中文, 英文)
+    "岐阜": ("岐阜", "Gifu"), "甲府": ("甲府", "Kofu"), "山形": ("山形", "Yamagata"), "秋田": ("秋田", "Akita"), "盛岡": ("盛岡", "Morioka"), "福島": ("福島", "Fukushima"),
+    "水戸": ("水戶", "Mito"), "宇都宮": ("宇都宮", "Utsunomiya"), "前橋": ("前橋", "Maebashi"), "熊谷": ("熊谷", "Kumagaya"), "富山": ("富山", "Toyama"), "福井": ("福井", "Fukui"),
+    "岡山": ("岡山", "Okayama"), "松江": ("松江", "Matsue"), "鳥取": ("鳥取", "Tottori"), "徳島": ("德島", "Tokushima"), "佐賀": ("佐賀", "Saga"), "長崎": ("長崎", "Nagasaki"),
+    "大分": ("大分", "Oita"), "宮崎": ("宮崎", "Miyazaki"), "旭川": ("旭川", "Asahikawa"), "帯広": ("帶廣", "Obihiro"), "釧路": ("釧路", "Kushiro"), "室蘭": ("室蘭", "Muroran"),
+}
+
+def _jwa_news(pat, today):
+    """官網新聞稿列表裡標題符合、今天以前最新的一篇：(網址, 標題, 發表日, 內文)。沒有就 None"""
+    raw = get_page(f"{JWA}/news/?news_cat=press-release&more=1"); time.sleep(1); got = []
+    for u, b in re.findall(r'(?is)<a[^>]+href="(?:https://www\.jwa\.or\.jp)?(/news/\d{4}/\d\d/\d+/)"[^>]*>(.*?)</a>', raw):
+        d = re.search(r'<time[^>]+datetime="(\d{4}-\d\d-\d\d)"', b); t = _cell(re.sub(r"(?i)<br\s*/?>", " ", b))
+        if d and re.search(pat, t) and d.group(1) <= today.isoformat(): got.append((d.group(1), JWA + u))
+    if not got: return None
+    date, url = max(got); raw = get_page(url); h = re.search(r'(?is)<h1[^>]*un_newsDetail[^>]*>(.*?)</h1>', raw); need(h, "新聞稿沒有標題")
+    body = re.sub(r"(?is)<(script|style)\b.*?</\1>", "", raw[h.end():]); body = re.sub(r"(?i)<br\s*/?>|</p>|</div>|</h\d>", "\n", body)
+    txt = html.unescape(re.sub(r"<[^>]+>", "", body)); cut = re.search(r"【言葉の説明】|よくあるご質問", txt)
+    return url, _cell(re.sub(r"(?i)<br\s*/?>", " ", h.group(1))), date, txt[:cut.start()] if cut else txt, txt
+
+def jwa_dates(txt, date):
+    """新聞稿內文點名的城市 → 開花日、滿開日。
+    兩種寫法：「3月21日に福岡と東京」（先日期）、「高知と名古屋は22日」（先城市）；只寫「22日」的沿用前面提到的月份。"""
+    names = sorted([*CITY, *JWA_CITY], key=len, reverse=True); year, month, rows = int(date[:4]), int(date[5:7]), {}
+    tok = re.compile(r"(?:(\d{1,2})月)?(\d{1,2})日|(\d{1,2})月|(" + "|".join(names) + r")(?![都府県])")
+    for s in re.split(r"[。\n]", txt):
+        s = re.sub(r"東京都|平年(?:より|と比べて)[^、。]{0,6}\d+日(?:程度|ほど|前後)?(?:早|遅)[いく]|\d+日(?:間|ほど|程度|前後)", lambda m: "＿" * len(m.group(0)), s)
+        kw = [(m.start(), "full" if m.group(0) == "満開" else "bloom") for m in re.finditer("開花|満開", s)]
+        seq = []      # ("d", 日期, 起, 迄) 和 ("c", [城市…], 起, 迄)
+        for m in tok.finditer(s):
+            if m.group(3): month = int(m.group(3)); continue
+            if m.group(2):
+                if m.group(1): month = int(m.group(1))
+                seq.append(["d", (month, int(m.group(2))), m.start(), m.end()])
+            elif seq and seq[-1][0] == "c" and re.fullmatch(r"と|や|、|・|と、|および", s[seq[-1][3]:m.start()]): seq[-1][1].append(m.group(4)); seq[-1][3] = m.end()
+            else: seq.append(["c", [m.group(4)], m.start(), m.end()])
+        if not kw or not any(x[0] == "d" for x in seq) or not any(x[0] == "c" for x in seq) or re.search(r"日[～〜~]|発表|行います", s): continue
+        used, first = set(), seq[0][0]
+        for i, x in enumerate(seq):
+            if x[0] != "d": continue
+            order = [i + 1, i - 1] if first == "d" else [i - 1]      # 先日期的句子，最後一個日期後面沒有城市時，往前找還沒配到的
+            j = next((k for k in order if 0 <= k < len(seq) and seq[k][0] == "c" and k not in used), None)
+            if j is None: continue
+            used.add(j); end = max(x[3], seq[j][3]); what = next((w for p, w in kw if p >= end), kw[-1][1]); day = _day(year, *x[1])
+            need(dt.date(year, 3, 1) <= dt.date.fromisoformat(day) <= dt.date(year, 5, 31), f"{seq[j][1]} 的日期不合理：{day}")
+            for c in seq[j][1]:
+                r = rows.setdefault(c, {}); r[what] = day
+                if day < date or (day == date and re.search(r"(ました|ています)$", s)): r[what + "_obs"] = True      # 已經開了的，不是預測
+    return rows
+
+def jwa_sakura(prev, today):
+    r = _jwa_news(r"桜開花(?:・満開)?予想\s*（第\d+回）", today)
+    if not r or r[0] == prev.get("url") or int(r[2][:4]) < today.year: return None
+    url, title, date, txt, full = r; t = re.search(r"(\d{4})年\s*桜開花(?:・満開)?予想\s*（第(\d+)回）", title); need(t and t.group(1) == date[:4], "標題不是今年的第N回")
+    year, rnd, rows = int(t.group(1)), int(t.group(2)), jwa_dates(txt, date); need(rnd > 2 or len(rows) >= 3, f"內文只讀到 {len(rows)} 個城市")      # 季末的幾回常常不點名城市，讀不到是正常的
+    nx = re.search(r"次回の桜[^。\n]{0,30}?は(?:\d{4}年)?(\d{1,2})月(\d{1,2})日", txt); pr = re.search(rf"第{rnd + 1}回[\s　]*(\d{{1,2}})月(\d{{1,2}})日", full)      # nx＝下一次更新；pr＝下一篇新聞稿
+    a, b = (_day(year, *m.groups()) if m else "" for m in (nx, pr))
+    return _round(prev, dict(year=year, round=rnd, date=date, next=a, next_press=b or a, title=title, rows=rows), today, pub="日本気象協会", url=url)
+
+def jwa_koyo(prev, today):
+    """紅葉見頃予想的新聞稿只寫三個大區和平年比，沒有各地日期"""
+    r = _jwa_news(r"紅葉見頃予想", today)
+    if not r or r[0] == prev.get("url") or int(r[2][:4]) < today.year: return None
+    url, title, date, txt, _ = r; rows = {}; year = int(date[:4])
+    for a in ("北日本", "東日本", "西日本"):
+        m = re.search(a + r"（[^）]*）\s*紅葉の見頃は、([^。]*)。", txt); need(m, f"找不到{a}的見頃"); p = m.group(1)
+        k = "".join(x for x, w in (("e", "早"), ("n", "平年並"), ("l", "遅")) if w in p); need(k in ("e", "n", "l", "en", "nl"), f"{a} 的說法看不懂：{p[:40]}")
+        rows[a] = dict(trend=k, many="所が多" in p, text=p)
+    t = re.search(r"第(\d+)回", title); n = (prev.get("round", 0) if prev.get("year") == year else 0) + 1
+    return _round(prev, dict(year=year, round=int(t.group(1)) if t else n, named=bool(t), date=date, next="", title=title, rows=rows), today, pub="日本気象協会", url=url)
+
+def src_fc_jwa(old, today):
+    old = old or {}
+    return _soft_done(dict(sakura=_try(old, "sakura", today, (1, 2, 3, 4, 5), lambda p: jwa_sakura(p, today)), koyo=_try(old, "koyo", today, (9, 10, 11), lambda p: jwa_koyo(p, today))))
+
 def src_fc_koyo(old, today):
     def one(p):
         c = jmc_koyo(get_page(FCJ_KOYO))
@@ -1176,6 +1251,7 @@ SOURCES = [  # id, 檔名, 函式, 多久查一次, 說明
     ("fruit", "fruit_watch.json", src_fruit, "每天查，採果期每年大致相同", "水果採果期的官方來源網頁有沒有改（16 頁），和 5 個水果節主辦單位網頁上出現的日期"),
     ("forecast", "forecast.json", src_forecast, "每天查，花季前每幾週發表一回", "今年的櫻花開花、滿開預測（日本気象株式会社新聞稿主表的城市；其他發表單位只記發表了沒）"),
     ("fc_wni", "forecast_wni.json", src_fc_wni, "1 到 4 月、9 到 11 月每天查", "Weathernews 的櫻花開花預測（每一回新聞列出的名所）和紅葉見頃預測"),
+    ("fc_jwa", "forecast_jwa.json", src_fc_jwa, "1 到 5 月、9 到 11 月每天查", "日本気象協会（tenki.jp 的發表單位）官網新聞稿：內文點名的城市的櫻花開花、滿開預測日，和紅葉見頃三個大區和平年比"),
     ("fc_koyo", "forecast_koyo.json", src_fc_koyo, "8 到 12 月每天查", "日本気象株式会社的楓葉、銀杏見頃預測（新聞稿主表的城市）"),
     ("fc_kr", "forecast_kr.json", src_fc_kr, "2、3、9、10 月每天查", "韓國山林廳的春花滿開預測和楓葉盛期預測（政策簡報的新聞稿文字）"),
     ("outlook", "outlook.json", src_outlook, "每天查，1 個月預報每週四、3 個月預報每月發表", "氣象廳季節預報：氣溫和日本海側降雪量偏少、接近平年、偏多的機率"),
@@ -1186,7 +1262,7 @@ SOURCES = [  # id, 檔名, 函式, 多久查一次, 說明
     ("tw_fruit", "tw_fruit_watch.json", src_tw_fruit, "每天查，農糧署不定期更新", "農糧署「每月盛產農產品產地」資料集有沒有更新"),
     ("rec_words", "rec_words.json", src_rec_words, "每週查一次", "推薦連結的搜尋字：日本、韓國各城市，和雪季、煙火、祭典、水果頁用的字，在 Klook、Trip.com 搜尋結果夠不夠、對不對"),
 ]
-SOFT = {"rec_words", "kr_pheno", "hanabi", "matsuri", "fruit", "forecast", "outlook", "fc_wni", "fc_koyo", "fc_kr", "usj", "tw_events", "tw_climate", "tw_typhoon", "tw_fruit"}   # 不是網站的主要資料：連續失敗 10 天才報錯
+SOFT = {"rec_words", "kr_pheno", "hanabi", "matsuri", "fruit", "forecast", "outlook", "fc_wni", "fc_jwa", "fc_koyo", "fc_kr", "usj", "tw_events", "tw_climate", "tw_typhoon", "tw_fruit"}   # 不是網站的主要資料：連續失敗 10 天才報錯
 
 # ───────── 給發文和其他程式讀的兩個檔（每次執行最後重算，不另外抓網路） ─────────
 # feed.json：有新一回櫻花預測、新一期季節預報、今年觀測到開花或滿開，就多一則。照 id 不重複，新的在前，留 80 則。
@@ -1264,6 +1340,20 @@ def feed_events(out):
         pv = (o.get("prev") or {}).get("rows") or {}
         spots = sorted((dict(ja=n, zh=SPOT.get(n, ("", ""))[0], en=SPOT.get(n, ("", ""))[1], pref=x["pref"], day=x[key], vs_prev=dd(x[key], (pv.get(n) or {}).get(key))) for n, x in o["rows"].items()), key=lambda x: (x["day"], x["ja"]))
         ev.append(base(o, id=f"{th}-forecast-wni-{o['year']}-r{o['round']}", kind=f"{th}_spot_forecast", credit=f"出處：Weathernews {o['url']}", pages=_pages(f"/{th}/"), spots=spots))
+    o, avg = rd("forecast_jwa.json").get("sakura") or {}, ((rd("season_sakura.json").get("kaika") or {}).get("stations") or {})      # 日本気象協会：新聞稿點名的城市
+    if o.get("rows"):
+        pv, cities = (o.get("prev") or {}).get("rows") or {}, []
+        for n, x in o["rows"].items():
+            slug, zh, en = CITY.get(n) or ("", *JWA_CITY.get(n, (n, ""))); q, v = pv.get(n) or {}, (avg.get(n) or {}).get("avg")
+            if v and x.get("bloom") and abs(dd(x["bloom"], _day(o["year"], v // 100, v % 100))) > 25: continue      # 和平年差太多，多半是句子讀錯：寧可不放
+            cities.append(dict(ja=n, zh=zh, en=en, bloom=x.get("bloom"), full=x.get("full"), bloom_done=bool(x.get("bloom_obs")), full_done=bool(x.get("full_obs")),
+                               bloom_vs_prev=dd(x.get("bloom"), q.get("bloom")), full_vs_prev=dd(x.get("full"), q.get("full")), **(dict(pages=_pages(f"/sakura/{slug}/")) if slug else {})))
+        cities.sort(key=lambda c: (c["bloom"] or c["full"], c["ja"]))
+        ev.append(base(o, id=f"sakura-forecast-jwa-{o['year']}-r{o['round']}", kind="sakura_jwa_forecast", credit=f"出處：日本気象協会 {o['url']}", pages=_pages("/sakura/"), cities=cities))
+    o = rd("forecast_jwa.json").get("koyo") or {}
+    if o.get("rows"):
+        ev.append(base(o, id=f"koyo-forecast-jwa-{o['date']}", kind="koyo_trend_forecast", named=o["named"], credit=f"出處：日本気象協会 {o['url']}", pages=_pages("/koyo/"),
+                       regions=[dict(ja=n, trend=x["trend"], many=x["many"]) for n, x in o["rows"].items()]))
     kr = rd("forecast_kr.json"); o = kr.get("sakura") or {}
     if o.get("rows"):
         ev.append(base(o, id=f"kr-sakura-forecast-kfs-{o['year']}", kind="kr_sakura_forecast", credit=f"出處：산림청（공공누리 제1유형） {o['url']}", pages=_pages("/korea/sakura/"), flowers=o["rows"]))
@@ -1306,7 +1396,7 @@ def make_calendar(out, today):
     fc, ol = rd("forecast.json"), rd("outlook.json")
     live = {"forecast.sakura.jmc.next": (((fc.get("sakura") or {}).get("jmc")) or {}).get("next", ""),
             "outlook.p1m.next": (ol.get("p1m") or {}).get("next", ""), "outlook.p3m.next": (ol.get("p3m") or {}).get("next", ""),
-            "wni.sakura.next": (rd("forecast_wni.json").get("sakura") or {}).get("next", ""), "koyo.jmc.next": (rd("forecast_koyo.json").get("jmc") or {}).get("next", "")}
+            "wni.sakura.next": (rd("forecast_wni.json").get("sakura") or {}).get("next", ""), "jwa.sakura.next": (rd("forecast_jwa.json").get("sakura") or {}).get("next_press", ""), "koyo.jmc.next": (rd("forecast_koyo.json").get("jmc") or {}).get("next", "")}
     items = []
     for it in base["items"]:
         it = dict(it); nx = live.get(it.pop("live_next", ""), "")

@@ -20,7 +20,7 @@ This repository is not affiliated with any of the organisations above.
 - `data/auto/feed.json`: one entry per newly published forecast or observation (a new cherry blossom forecast round, a new seasonal outlook from the Japan Meteorological Agency, a first-bloom or full-bloom observation). Each entry has a stable `id`, the publisher, the publication date, the credit line to show, and the matching pages on whentogoseason.com. Entries marked `use: "link"` carry no numbers on purpose.
 - `data/auto/calendar.json`: when each publisher releases its forecasts (known dates, usual timing, next release when it has been announced). The hand-checked part lives in `pipeline/forecast_calendar.json`.
 
-Other forecasts are kept one file per publisher group: `forecast_koyo.json` (autumn leaves and ginkgo, Japan Meteorological Corporation), `forecast_wni.json` (Weathernews, the famous spots named in each release) and `forecast_kr.json` (Korea Forest Service, spring flowers and autumn leaves).
+Other forecasts are kept one file per publisher group: `forecast_koyo.json` (autumn leaves and ginkgo, Japan Meteorological Corporation), `forecast_wni.json` (Weathernews, the famous spots named in each release), `forecast_jwa.json` (Japan Weather Association, publisher of tenki.jp: the cities named in the text of its press releases, and the three-region outlook for autumn leaves) and `forecast_kr.json` (Korea Forest Service, spring flowers and autumn leaves).
 
 A second workflow (`forecast-watch`) checks the forecast sources every hour during the Japanese daytime and saves only when something changed. The site itself makes no forecast of its own.
 
