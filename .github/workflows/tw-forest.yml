@@ -27,5 +27,6 @@ jobs:
           git add data/auto/tw_forest.json 2>/dev/null || exit 0
           git diff --cached --quiet && exit 0
           git commit -q -m "tw forest: $(date -u +%F)"
-          for i in 1 2 3; do git pull -q --rebase origin "${GITHUB_REF_NAME}" && git push -q origin "HEAD:${GITHUB_REF_NAME}" && exit 0; sleep 5; done
+          # 別人剛好也存了同一個檔的時候，以這一次剛讀到的為準（-X theirs 在 rebase 裡指的是自己這筆）
+          for i in 1 2 3; do git pull -q --rebase -X theirs origin "${GITHUB_REF_NAME}" && git push -q origin "HEAD:${GITHUB_REF_NAME}" && exit 0; git rebase --abort 2>/dev/null || true; sleep 5; done
           exit 1
