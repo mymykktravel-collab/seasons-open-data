@@ -1,0 +1,1 @@
+{ "name": "forecast-posts", "private": true, "dependencies": { "playwright-core": "1.56.1", "@fontsource/noto-sans-tc": "5.3.2", "@fontsource/noto-sans-jp": "5.3.2" } }

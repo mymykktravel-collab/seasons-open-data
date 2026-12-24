@@ -23,11 +23,17 @@ jobs:
         id: fetch
         run: python3 pipeline/fetch.py data/auto
         continue-on-error: true
+      - name: 有新的預測就把預測文做好（圖＋各帳號文案）
+        id: posts
+        run: |
+          if [ "${{ github.event_name }}" != "workflow_dispatch" ] && git diff --quiet -- data/auto/feed.json; then echo "沒有新的預測"; exit 0; fi
+          cd pipeline/posts && npm ci --no-audit --no-fund --silent && node build.js
+        continue-on-error: true
       - name: 存檔
         run: |
           git config user.name "data-bot"
           git config user.email "data-bot@users.noreply.github.com"
-          git add data/auto
+          git add data/auto data/posts
           git diff --cached --quiet || git commit -m "data: $(date -u +%F)"
           git push
       - name: 通知網站重建
@@ -37,5 +43,5 @@ jobs:
         run: |
           if [ -n "$HOOK" ]; then curl -fsS -o /dev/null -X POST "$HOOK" && echo "已通知網站重建"; else echo "還沒設定網站重建網址，略過"; fi
       - name: 連續失敗才報錯
-        if: steps.fetch.outcome == 'failure'
+        if: steps.fetch.outcome == 'failure' || steps.posts.outcome == 'failure'
         run: exit 1

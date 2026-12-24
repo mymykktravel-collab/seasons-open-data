@@ -1,5 +1,6 @@
 # 白天每小時看一次有沒有新的預測：櫻花預測（日本気象株式会社）、氣象廳季節預報、櫻花開花觀測。
-# 有變才存檔、才通知網站重建；feed.json 會多一則，給發文的程式讀。全程不用 AI。
+# 有變才存檔、才通知網站重建；feed.json 會多一則，接著把各帳號的預測文做好（posts.json），雲端發文程式讀到就發。全程不用 AI。
+# 已知的發表日會每 2 到 3 分鐘看一次（release_wait.py），搶第一時間。
 name: forecast-watch
 on:
   schedule:
@@ -11,23 +12,32 @@ concurrency: daily-data-${{ github.ref }}
 jobs:
   watch:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 330   # 平常 1 分鐘內結束；發表日會等到看到新的為止
     steps:
       - uses: actions/checkout@v4
       - name: 看預測有沒有新的
         run: python3 pipeline/fetch.py data/auto --only forecast,outlook,season --watch
+        continue-on-error: true
+      - name: 今天有已知的發表就守著，看到新的馬上往下做
+        run: python3 pipeline/release_wait.py data/auto
+        continue-on-error: true
+      - name: 有新的預測就把預測文做好（圖＋各帳號文案）
+        id: posts
+        run: |
+          if [ "${{ github.event_name }}" != "workflow_dispatch" ] && git diff --quiet -- data/auto/feed.json; then echo "沒有新的預測"; exit 0; fi
+          cd pipeline/posts && npm ci --no-audit --no-fund --silent && node build.js
         continue-on-error: true
       - name: 有變才存檔
         id: save
         run: |
           git config user.name "data-bot"
           git config user.email "data-bot@users.noreply.github.com"
-          git add data/auto
+          git add data/auto data/posts
           if git diff --cached --quiet; then
             echo "沒有新的"; echo "changed=0" >> "$GITHUB_OUTPUT"
           else
             git commit -m "forecast: $(date -u +%FT%H:%MZ)"
-            git push
+            git pull --rebase --quiet && git push
             echo "changed=1" >> "$GITHUB_OUTPUT"
           fi
       - name: 有變才通知網站重建
@@ -36,3 +46,6 @@ jobs:
           HOOK: ${{ secrets.SITE_DEPLOY_HOOK }}
         run: |
           if [ -n "$HOOK" ]; then curl -fsS -o /dev/null -X POST "$HOOK" && echo "已通知網站重建"; else echo "還沒設定網站重建網址，略過"; fi
+      - name: 預測文有問題就報錯
+        if: steps.posts.outcome == 'failure'
+        run: exit 1
