@@ -5,7 +5,8 @@ import datetime as dt, json, pathlib, subprocess, sys, time
 
 JST = dt.timezone(dt.timedelta(hours=9))
 KIND = {"sakura-jmc": ("sakura_forecast", "forecast"), "jma-1m": ("jma_outlook_1m", "outlook"), "jma-3m": ("jma_outlook_3m", "outlook"),
-        "jma-warm": ("jma_outlook_6m", "outlook"), "jma-cold": ("jma_outlook_6m", "outlook"), "sakura-wni": ("sakura_spot_forecast", "fc_wni"), "koyo-jmc": ("koyo_forecast", "fc_koyo")}
+        "jma-warm": ("jma_outlook_6m", "outlook"), "jma-cold": ("jma_outlook_6m", "outlook"), "sakura-wni": ("sakura_spot_forecast", "fc_wni"), "koyo-jmc": ("koyo_forecast", "fc_koyo"),
+        "sakura-jwa": ("sakura_jwa_forecast", "fc_jwa"), "koyo-jwa": ("koyo_trend_forecast", "fc_jwa")}
 LEAD, TAIL = 125, 45      # 有時間的發表：前 125 分鐘內就先等著（排程常晚到），過了 45 分鐘還沒有就交回每小時那一次
 DAY_END = 21              # 沒寫時間的發表：等到日本時間 21 點，最多 5 小時
 MAX_HOURS = 5

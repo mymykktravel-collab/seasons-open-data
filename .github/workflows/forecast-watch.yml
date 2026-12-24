@@ -1,4 +1,4 @@
-# 白天每小時看一次有沒有新的預測：櫻花、楓葉銀杏（日本気象株式会社、Weathernews）、韓國山林廳春花和楓葉、氣象廳季節預報、櫻花開花觀測。
+# 白天每小時看一次有沒有新的預測：櫻花、楓葉銀杏（日本気象株式会社、日本気象協会、Weathernews）、韓國山林廳春花和楓葉、氣象廳季節預報、櫻花開花觀測。
 # 有變才存檔、才通知網站重建；feed.json 會多一則，接著把各帳號的預測文做好（posts.json），雲端發文程式讀到就發。全程不用 AI。
 # 已知的發表日會每 2 到 3 分鐘看一次（release_wait.py），搶第一時間。
 name: forecast-watch
@@ -24,11 +24,11 @@ jobs:
         env:
           TRY: ${{ inputs.try_date }}
         run: |
-          python3 pipeline/fetch.py /tmp/try --only fc_wni,fc_koyo,fc_kr --today "$TRY" || true
+          python3 pipeline/fetch.py /tmp/try --only fc_wni,fc_jwa,fc_koyo,fc_kr --today "$TRY" || true
           head -c 3000 /tmp/try/forecast_*.json /tmp/try/status.json
       - name: 看預測有沒有新的
         if: ${{ !inputs.try_date }}
-        run: python3 pipeline/fetch.py data/auto --only forecast,outlook,season,fc_wni,fc_koyo,fc_kr --watch
+        run: python3 pipeline/fetch.py data/auto --only forecast,outlook,season,fc_wni,fc_jwa,fc_koyo,fc_kr --watch
         continue-on-error: true
       - name: 今天有已知的發表就守著，看到新的馬上往下做
         if: ${{ !inputs.try_date }}

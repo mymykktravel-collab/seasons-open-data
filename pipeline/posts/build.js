@@ -191,6 +191,30 @@ function krKoyoText(e, a) {
   if (l === 'en') return lines([`Korea's ${e.year} autumn leaves forecast`, '', 'Peak color', ...L.map(s => `${s.en}: ${mde(s.day)}`), '', `National average: maple ${mde(v.maple)}` + (v.ginkgo ? `, ginkgo ${mde(v.ginkgo)}` : ''), '', cta('koyo', a), '', `Korea Forest Service, ${mde(e.date)}`, ask('krkoyo', a)]);
   return lines([`${e.year}年 韓国の紅葉 見頃予想（韓国山林庁）`, '', ...L.map(s => `${s.ja} ${md(s.day)}`), '', `全国平均 もみじ${md(v.maple)}` + (v.ginkgo ? ` いちょう${md(v.ginkgo)}` : ''), '', cta('koyo', a), '', `${md(e.date)}発表`, ask('krkoyo', a)]);
 }
+/* ---------- 日本気象協会（tenki.jp）：櫻花是新聞稿點名的城市，楓葉只有三個大區和平年比 ---------- */
+const JPICK = ['東京', '京都', '大阪', '福岡', '札幌', '名古屋', '仙台', '広島', '青森', '金沢', '高知'];
+const jday = c => c.bloom && !c.bloom_done ? c.bloom : c.full || c.bloom;
+const jpick = e => [...JPICK.map(j => e.cities.find(c => c.ja === j)), ...e.cities.filter(c => !JPICK.includes(c.ja))].filter(c => c && c.en).slice(0, 6).sort((a, b) => jday(a) < jday(b) ? -1 : jday(a) > jday(b) ? 1 : 0);
+/** 還沒發生、算得上預測的城市數 */
+const ahead = e => jpick(e).filter(c => (c.bloom && !c.bloom_done) || (c.full && !c.full_done)).length;
+function jwaText(e, a, short) {
+  const l = a.lang, L = jpick(e), mv = mv2(L.filter(c => !c.bloom_done), 'bloom_vs_prev'), v = 'bloom_vs_prev';
+  if (l === 'zh') return lines([`${e.year} ${e.publisher} 櫻花預測 第 ${e.round} 回`, '', ...L.map(c => [c.zh, c.bloom && `${md(c.bloom)} ${c.bloom_done ? '已開花' : '開花'}`, c.full && `${md(c.full)} ${c.full_done ? '已滿開' : '滿開'}`].filter(Boolean).join(' ')), '',
+    mv.length ? '開花和上一回比 ' + mv.map(c => `${c.zh}${c[v] < 0 ? '早' : '晚'} ${Math.abs(c[v])} 天`).join(' ') : null, '', cta('sakura', a), '', `${e.publisher}（tenki.jp）${md(e.date)} 發表` + (e.next ? ` 下一次 ${md(e.next)} 更新` : ''), ask('sakura', a)]);
+  if (l === 'en') return lines([`Japan's ${e.year} cherry blossom forecast by tenki.jp, round ${e.round}`, '', ...L.map(c => `${c.en}: ` + [c.bloom && `${c.bloom_done ? 'opened' : 'first bloom'} ${mde(c.bloom)}`, c.full && `${c.full_done ? 'reached full bloom' : 'full bloom'} ${mde(c.full)}`].filter(Boolean).join(', ')), '',
+    mv.length && !short ? 'Since last round: ' + mv.map(c => `${c.en} ${Math.abs(c[v])} day${Math.abs(c[v]) > 1 ? 's' : ''} ${c[v] < 0 ? 'earlier' : 'later'}`).join(', ') : null, '', short ? 'See how often your dates caught full bloom on "Go in Season". Link in the replies' : cta('sakura', a), '', `Japan Weather Association, ${mde(e.date)}` + (e.next ? `. Next update ${mde(e.next)}` : ''), ask('sakura', a)]);
+  return lines([a.x ? `${e.year}年 桜の開花予想 第${e.round}回` : `${e.year}年 桜の開花予想 第${e.round}回（${e.publisher}）`, '', ...L.map(c => [c.ja, c.bloom && `${md(c.bloom)}開花${c.bloom_done ? '済み' : ''}`, c.full && `${md(c.full)}満開${c.full_done ? '済み' : ''}`].filter(Boolean).join(' ')), '',
+    mv.length && !a.x ? '開花は前回と比べて ' + mv.map(c => `${c.ja}が${Math.abs(c[v])}日${c[v] < 0 ? '早く' : '遅く'}`).join(' ') : null, '', cta('sakura', a), '', `${e.publisher} ${md(e.date)}発表` + (e.next ? ` 次回は${md(e.next)}` : ''), ask('sakura', a)]);
+}
+const RG = { 北日本: { zh: '北海道 東北', en: 'Hokkaido, Tohoku', ja: '北海道・東北' }, 東日本: { zh: '關東 北陸 東海', en: 'Kanto, Hokuriku, Tokai', ja: '関東甲信・北陸・東海' }, 西日本: { zh: '關西 中國 四國 九州', en: 'Kansai, Chugoku, Shikoku, Kyushu', ja: '近畿・中国・四国・九州' } };
+const TREND = { zh: { e: '比平年早', n: '和平年差不多', l: '比平年晚', en: '和平年差不多或比較早', nl: '和平年差不多或比較晚' }, en: { e: 'earlier than average', n: 'about average', l: 'later than average', en: 'average or earlier', nl: 'average or later' }, ja: { e: '平年より早い', n: '平年並み', l: '平年より遅い', en: '平年並みか早い', nl: '平年並みか遅い' } };
+const tr = (r, l) => (r.many ? { zh: '多數地方', en: 'mostly ', ja: '' }[l] : '') + TREND[l][r.trend] + (r.many && l === 'ja' ? '所が多い' : '');
+function trendText(e, a) {
+  const l = a.lang, no = e.named ? { zh: ` 第 ${e.round} 回`, en: `, round ${e.round}`, ja: ` 第${e.round}回` }[l] : '', R = e.regions.map(r => [RG[r.ja][l], tr(r, l)]);
+  if (l === 'zh') return lines([`${e.year} ${e.publisher} 楓葉預測${no}`, '', '最佳觀賞期', ...R.map(r => `${r[0]}　${r[1]}`), '', cta('koyo', a), '', `${e.publisher}（tenki.jp）${md(e.date)} 發表`, ask('koyo', a)]);
+  if (l === 'en') return lines([`Japan's ${e.year} autumn leaves forecast by tenki.jp${no}`, '', 'When peak color comes', ...R.map(r => `${r[0]}: ${r[1]}`), '', cta('koyo', a), '', `Japan Weather Association, ${mde(e.date)}`, ask('koyo', a)]);
+  return lines([`${e.year}年 紅葉の見頃予想${no}` + (a.x ? '' : `（${e.publisher}）`), '', ...R.map(r => a.x ? `${r[0]} ${r[1]}` : `${r[0]}　${r[1]}`), '', cta('koyo', a), '', `${e.publisher} ${md(e.date)}発表`, ask('koyo', a)]);
+}
 const KLINE = { zh: '查你的日期會不會遇到楓葉正紅 撞不撞連假 機票哪天便宜', en: 'Check your dates: peak color record, holidays, flights', ja: '行く日が見頃に当たるかチェック' };
 
 /* ---------- 圖 ---------- */
@@ -233,6 +257,12 @@ Object.assign(card, {
     t: { zh: `${e.year} ${k ? '楓葉' : '櫻花'}名所預測`, en: k ? 'When autumn leaves peak' : 'When cherry blossoms open', ja: k ? `${e.year}年 紅葉名所の見頃予想` : `${e.year}年 桜名所の開花予想` }[l], s: 'Weathernews　' + REL[l](e, !k),
     h: { zh: ['名所', k ? '開始進入最佳觀賞期' : '開花'], en: ['Spot', k ? 'Peak color from' : 'First bloom'], ja: ['名所', k ? '見頃の始まり' : '開花'] }[l].concat(ch ? { zh: '和上一回比', en: 'vs last round', ja: '前回との差' }[l] : []), f: 1, d: 2,
     r: L.map(s => [sn(s, l), d(s.day)].concat(ch ? s.vs_prev === null ? '' : s.vs_prev === 0 ? { zh: '一樣', en: 'same', ja: '変わらず' }[l] : W[l].vs(s.vs_prev) : [])), src: { zh: '資料：', en: 'Forecast: ', ja: '予想：' }[l] + `Weathernews ${e.source.replace(/^https:\/\/|\/$/g, '')}<br>` + BY[l] }); },
+  jwa(e, l) { const d = dayf(l), L = jpick(e), f = L.some(c => c.full), dn = { zh: '（已開）', en: ' (done)', ja: '（済）' }[l], x = (v, o) => v ? d(v) + (o ? `<small style="font-size:26px;font-weight:700">${dn}</small>` : '') : ''; return table(l, PINK, 'sakura-band.webp', '50% 45%', { t: W[l].t(e), s: REL[l](e, true),
+    h: { zh: ['城市', '開花', '滿開'], en: ['City', 'First bloom', 'Full bloom'], ja: ['都市', '開花', '満開'] }[l].slice(0, f ? 3 : 2), f: 1, r: L.map(c => [nm(c, l), x(c.bloom, c.bloom_done), x(c.full, c.full_done)].slice(0, f ? 3 : 2)),
+    src: { zh: '資料：日本気象協会（tenki.jp）', en: 'Forecast: Japan Weather Association (tenki.jp)', ja: '予想：日本気象協会（tenki.jp）' }[l] + ` ${e.source.replace(/^https:\/\/www\.|\/$/g, '')}<br>` + BY[l] }); },
+  trend(e, l) { return table(l, RED, 'koyo-band.webp', '50% 50%', { t: { zh: `${e.year} 日本楓葉預測`, en: `Japan autumn leaves ${e.year}`, ja: `${e.year}年 紅葉の見頃予想` }[l], s: REL[l](e, e.named),
+    h: [], f: 1, r: e.regions.map(r => [`<div style="font-size:34px;color:var(--sub)">${RG[r.ja][l]}</div><div style="font-size:${l === 'zh' ? 56 : 50}px;color:var(--ac)">${tr(r, l).replace(/^m/, 'M')}</div>`]),
+    src: { zh: '資料：日本気象協会（tenki.jp）', en: 'Forecast: Japan Weather Association (tenki.jp)', ja: '予想：日本気象協会（tenki.jp）' }[l] + ` ${e.source.replace(/^https:\/\/www\.|\/$/g, '')}<br>` + BY[l] }); },
   krsakura(e, l) { const d = dayf(l), F = [['sakura', { zh: '櫻花', en: 'Cherry blossom', ja: '桜' }], ['azalea', { zh: '杜鵑', en: 'Azalea', ja: 'ツツジ' }]].filter(x => e.flowers[x[0]]); return table(l, PINK, 'kr-sakura-band.webp', '50% 50%', {
     t: { zh: `${e.year} 韓國櫻花預測`, en: `Korea cherry blossoms ${e.year}`, ja: `${e.year}年 韓国の桜 満開予想` }[l], s: { zh: '全國平均滿開日　', en: 'Full bloom, national average. ', ja: '全国平均の満開日　' }[l] + REL[l](e, false),
     h: { zh: ['花', '滿開', '去年實際'], en: ['Flower', 'Full bloom', 'Last year'], ja: ['花', '満開', '昨年の実績'] }[l], f: 1, d: 2, r: F.map(([k, n]) => [n[l], d(e.flowers[k].full), e.flowers[k].last_year ? d(e.flowers[k].last_year) : '']),
@@ -271,6 +301,8 @@ const KINDS = {
   koyo_forecast: { ok: e => kpick(e).length >= 3, text: koyoText, card: 'koyo', site: 'koyo', product: 'koyo', koyo: true, map: true, tag: TK, name: e => `${e.year} 楓葉預測第 ${e.round} 回` },
   sakura_spot_forecast: { ok: e => spotsOf(e, 'en').length >= 3, text: spotText, card: 'spot', site: 'sakura', product: 'sakura', tag: TS, name: e => `${e.year} Weathernews 櫻花預測第 ${e.round} 回` },
   koyo_spot_forecast: { ok: e => spotsOf(e, 'en').length >= 2, text: spotText, card: 'spot', site: 'koyo', product: 'koyo', koyo: true, tag: TK, name: e => `${e.year} Weathernews 楓葉預測 ${md(e.date)}` },
+  sakura_jwa_forecast: { ok: e => ahead(e) >= 2, text: jwaText, card: 'jwa', site: 'sakura', product: 'sakura', tag: TS, name: e => `${e.year} 日本気象協会 櫻花預測第 ${e.round} 回` },
+  koyo_trend_forecast: { ok: e => e.regions.length === 3, text: trendText, card: 'trend', site: 'koyo', product: 'koyo', koyo: true, tag: TK, name: e => `${e.year} 日本気象協会 楓葉預測 ${md(e.date)}` },
   kr_sakura_forecast: { ok: e => e.flowers.sakura, text: krSakuraText, card: 'krsakura', site: 'kr-sakura', product: 'kr_sakura', tag: TR, name: e => `${e.year} 韓國櫻花預測` },
   kr_koyo_forecast: { ok: e => mts(e, 'en').length >= 3, text: krKoyoText, card: 'krkoyo', site: 'kr-koyo', product: 'kr_koyo', koyo: true, tag: TR, name: e => `${e.year} 韓國楓葉預測` }
 };
