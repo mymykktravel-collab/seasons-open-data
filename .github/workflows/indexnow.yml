@@ -1,0 +1,29 @@
+# 每天的資料更新通知網站重建之後，等新版上線，把內容有改的網址送給 IndexNow（Bing 等搜尋引擎的「請重新抓」通知）。全程不用 AI。
+# 清單由網站自己算好放在 /lastmod.json；這裡只負責送（網站的建站環境送會被拒絕）。
+name: indexnow
+on:
+  workflow_run:
+    workflows: ["daily-data"]
+    types: [completed]
+  workflow_dispatch:
+  push:
+    branches: ["claude/**"]
+    paths: ["pipeline/indexnow.py", ".github/workflows/indexnow.yml"]
+permissions:
+  contents: read
+concurrency: indexnow
+jobs:
+  ping:
+    # 每日更新只有在 main 上跑的那一次會讓網站重建；開發分支上的測試不送
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.head_branch == 'main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: 送出通知
+        env:
+          SINCE: ${{ github.event.workflow_run.run_started_at }}
+        run: |
+          if [ "${{ github.event_name }}" = "push" ]; then python3 pipeline/indexnow.py --dry
+          elif [ -n "$SINCE" ]; then python3 pipeline/indexnow.py "--since=$SINCE"
+          else python3 pipeline/indexnow.py; fi
