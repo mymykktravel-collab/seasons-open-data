@@ -34,8 +34,12 @@ jobs:
           git config user.name "data-bot"
           git config user.email "data-bot@users.noreply.github.com"
           git add data/auto data/posts
-          git diff --cached --quiet || git commit -m "data: $(date -u +%F)"
-          git push
+          git diff --cached --quiet && { echo "資料沒有變動"; exit 0; }
+          git commit -q -m "data: $(date -u +%F)"
+          # 台灣山林、官方連結檢查這兩個排程也會存檔到同一個分支，時間撞在一起時直接推會被拒絕，
+          # 這一步一失敗，後面的「通知網站重建」就不會跑，網站那天就沒更新。所以先接上對方剛存的再推，最多試三次（它們寫的是不同的檔案，不會互相蓋掉）。
+          for i in 1 2 3; do git pull -q --rebase origin "${GITHUB_REF_NAME}" && git push -q origin "HEAD:${GITHUB_REF_NAME}" && exit 0; git rebase --abort 2>/dev/null || true; sleep 5; done
+          echo "存檔推不上去"; exit 1
       - name: 通知網站重建
         if: github.ref == 'refs/heads/main'
         env:
