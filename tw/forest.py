@@ -52,13 +52,14 @@ def sents(t):
     return out[:4]
 def spans(t):
     """原文寫明的月份：「11～1 月楓紅景觀」→ [11, 1, 原文, ["leaf"], "", ""]；「10月底至11月初…山毛櫸」→ [10, 11, 原文, ["leaf"], "底", "初"]。
-    用頓號分開的每一小段各看各的；一小段裡沒有季節景觀的字，就看整句（逗號分開的句子）。"""
+    用頓號列舉的每一小段各看各的；沒有列舉的句子看整句。"""
     out = []
     for sent in re.split(r"[；;。]", clean(t)):
-        for part in re.split(r"[、]", sent):
+        parts = re.split(r"[、]", sent)
+        for part in parts:
             m = SPAN.search(part)
             if not m or not (1 <= int(m.group(1)) <= 12 and 1 <= int(m.group(3)) <= 12): continue
-            ks = kinds(part) or kinds(sent)
+            ks = kinds(part) if len(parts) > 1 else kinds(sent)      # 一串用頓號列舉的，各看各的；整句只講一件事的，看整句
             if ks: out.append([int(m.group(1)), int(m.group(3)), part.strip()[:60], ks, m.group(2) or "", m.group(4) or ""])
     return out
 def span1(sentence):
