@@ -57,10 +57,10 @@ def spans(t):
     for sent in re.split(r"[；;。]", clean(t)):
         parts = re.split(r"[、]", sent)
         for part in parts:
-            m = SPAN.search(part)
-            if not m or not (1 <= int(m.group(1)) <= 12 and 1 <= int(m.group(3)) <= 12): continue
             ks = kinds(part) if len(parts) > 1 else kinds(sent)      # 一串用頓號列舉的，各看各的；整句只講一件事的，看整句
-            if ks: out.append([int(m.group(1)), int(m.group(3)), part.strip()[:60], ks, m.group(2) or "", m.group(4) or ""])
+            if not ks: continue
+            for m in SPAN.finditer(part):                              # 一句裡寫兩段月份的（3-6 月…及 10-12 月…）兩段都留
+                if 1 <= int(m.group(1)) <= 12 and 1 <= int(m.group(3)) <= 12: out.append([int(m.group(1)), int(m.group(3)), part.strip()[:60], ks, m.group(2) or "", m.group(4) or ""])
     return out
 def span1(sentence):
     ms = [int(x) for x in ONE.findall(sentence) if 1 <= int(x) <= 12]
