@@ -6,9 +6,9 @@
   步道基本資料（中、英）            /mis/api/BasicInfo/Trail、/mis/api/EN/BasicInfo/Trail
   園區訊息公告                      /mis/api/news?startDate=YYYY-MM-DD&endDate=YYYY-MM-DD
 結果：data/auto/tw_forest.json
-  areas   19 個國家森林遊樂區：代碼、中英文名稱、所在地、海拔、網址，和介紹裡提到季節景觀的句子（原文）。
+  areas   19 個國家森林遊樂區：代碼、中英文名稱、所在地、海拔、網址、介紹原文（copy），和介紹裡提到季節景觀的句子。
   trails  介紹或「特殊景觀」提到楓紅、變葉、賞雪、雲海、日出、櫻花的步道：中英文名稱、所在地、海拔、最佳造訪期、
-          特殊景觀原文、提到的句子、從原文讀出來的月份（spans）。
+          特殊景觀原文、介紹原文（guide）、提到的句子、從原文讀出來的月份（spans）。
   news    最近 15 個月標題提到這些季節景觀的官方公告：日期、標題、網址。
   kinds   每一筆屬於哪幾種：leaf 楓紅與變葉、snow 雪、cloud 雲海、sunrise 日出、cherry 櫻花、plum 梅花、azalea 杜鵑、firefly 螢火蟲。
 規矩：只記官方寫的字，不自己推估日期。任何一個來源讀不到、或筆數少得不合理，就沿用上一次的檔案。
@@ -23,9 +23,10 @@ NOW = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=8)))
 KIND = [("leaf", r"楓紅|賞楓|楓葉|楓香|紅葉|槭|山毛櫸|變葉|變色葉|落羽松|銀杏"),
         ("snow", r"賞雪|雪景|白雪|瑞雪|積雪|降雪|下雪|雪季|追雪|霧淞|霧凇|銀白世界"),
         ("cloud", r"雲海|雲瀑"), ("sunrise", r"日出|曙光"),
-        ("cherry", r"櫻花(?!鉤吻鮭)|山櫻|賞櫻|櫻(?=季|王|木|林)"), ("plum", r"梅花|賞梅"), ("azalea", r"杜鵑"), ("firefly", r"螢")]
+        ("cherry", r"櫻花(?!鉤吻鮭)|山櫻|賞櫻|櫻(?=季|王|木|林)"), ("plum", r"梅花(?!鹿)|賞梅|寒梅"), ("azalea", r"杜鵑"), ("firefly", r"螢")]
 KRE = [(k, re.compile(p)) for k, p in KIND]
-SPAN = re.compile(r"(\d{1,2})\s*(?:月)?\s*[～~\-–—至到]\s*(?:翌年|隔年)?\s*(\d{1,2})\s*月\s*([^、，,；;。\s]{0,14})")
+Q = r"(上旬|中旬|下旬|初|底|中)?"
+SPAN = re.compile(r"(\d{1,2})\s*(?:月\s*" + Q + r")?\s*[～~\-–—至到]\s*(?:翌年|隔年)?\s*(\d{1,2})\s*月\s*" + Q)
 ONE = re.compile(r"(?<![\d～~\-–至到])(\d{1,2})\s*月(?:左右|份|間|時)?")
 
 
@@ -50,11 +51,15 @@ def sents(t):
         if s and kinds(s) and len(s) <= 120: out.append(s)
     return out[:4]
 def spans(t):
-    """原文寫明的月份：「11～1 月楓紅景觀」→ [11, 1, "楓紅景觀", ["leaf"]]；「每年12月左右…楓紅」→ [12, 12, 句子, ["leaf"]]。"""
+    """原文寫明的月份：「11～1 月楓紅景觀」→ [11, 1, 原文, ["leaf"], "", ""]；「10月底至11月初…山毛櫸」→ [10, 11, 原文, ["leaf"], "底", "初"]。
+    用頓號分開的每一小段各看各的；一小段裡沒有季節景觀的字，就看整句（逗號分開的句子）。"""
     out = []
-    for part in re.split(r"[、，,；;。]", clean(t)):
-        m = SPAN.search(part)
-        if m and 1 <= int(m.group(1)) <= 12 and 1 <= int(m.group(2)) <= 12 and kinds(part): out.append([int(m.group(1)), int(m.group(2)), part.strip()[:40], kinds(part)])
+    for sent in re.split(r"[；;。]", clean(t)):
+        for part in re.split(r"[、]", sent):
+            m = SPAN.search(part)
+            if not m or not (1 <= int(m.group(1)) <= 12 and 1 <= int(m.group(3)) <= 12): continue
+            ks = kinds(part) or kinds(sent)
+            if ks: out.append([int(m.group(1)), int(m.group(3)), part.strip()[:60], ks, m.group(2) or "", m.group(4) or ""])
     return out
 def span1(sentence):
     ms = [int(x) for x in ONE.findall(sentence) if 1 <= int(x) <= 12]
@@ -78,14 +83,14 @@ def main(out):
     areas = []
     for r in ra:
         i = g(r, "TYP_ID"); e = en_ra.get(i, {}); ss = sents(g(r, "RA_COPY"))
-        areas.append(dict(id=i, zh=clean(g(r, "RA_name", "RA_NAME")), en=clean(g(e, "RA_name", "RA_NAME")), pos=clean(g(r, "ADMIN_Name", "ADMIN_NAME")), alt=clean(str(g(r, "RA_ALT"))), url=g(r, "URL"), url_en=g(e, "URL"),
+        areas.append(dict(id=i, zh=clean(g(r, "RA_name", "RA_NAME")), en=clean(g(e, "RA_name", "RA_NAME")), pos=clean(g(r, "ADMIN_Name", "ADMIN_NAME")), alt=clean(str(g(r, "RA_ALT"))), url=g(r, "URL"), url_en=g(e, "URL"), copy=clean(g(r, "RA_COPY"))[:2000],
                           say=[dict(t=s, k=kinds(s), m=span1(s), sp=spans(s)) for s in ss]))
     trails = []
     for r in tr:
         i = g(r, "TRAILID"); e = en_tr.get(i, {}); sp = clean(g(r, "TR_SPECIAL")); guide = g(r, "GUIDE_CONTENT"); ss = sents(guide); ks = sorted(set(kinds(sp)) | {k for s in ss for k in kinds(s)})
         if not ks: continue
         trails.append(dict(id=i, zh=clean(g(r, "TR_CNAME")), en=clean(g(e, "TR_CNAME")), pos=clean(g(r, "TR_POSITION")), pos_en=clean(g(e, "TR_POSITION")), alt=clean(str(g(r, "TR_ALT"))),
-                           season=clean(g(r, "TR_BEST_SEASON")), season_en=clean(g(e, "TR_BEST_SEASON")), special=sp, spans=spans(sp), say=ss[:2], k=ks, kd=kinds(sp), url=g(r, "URL"), url_en=g(e, "URL")))
+                           season=clean(g(r, "TR_BEST_SEASON")), season_en=clean(g(e, "TR_BEST_SEASON")), special=sp, spans=spans(sp), say=ss[:2], guide=clean(guide)[:1500], k=ks, kd=kinds(sp), url=g(r, "URL"), url_en=g(e, "URL")))
     seen = set(); nw = []
     for r in news:
         t = clean(g(r, "TITLE")); d = str(g(r, "ANN_DATE")); u = g(r, "URL"); ks = kinds(t)
