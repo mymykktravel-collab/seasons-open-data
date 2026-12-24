@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """四季旅遊哪天去：每天自動抓資料。只用 Python 標準函式庫（讀環球影城月曆圖另外要 Pillow），不呼叫任何 AI。
 
-用法：python3 fetch.py <輸出資料夾> [--only id,id] [--fixtures 資料夾] [--today YYYY-MM-DD]
+用法：python3 fetch.py <輸出資料夾> [--only id,id] [--watch] [--fixtures 資料夾] [--today YYYY-MM-DD]
 
 每個資料源都走同一條路：抓 → 解析 → 檢查 → 通過才覆蓋舊檔。
 檢查沒過就保留上一次的好檔，把原因寫進 status.json，網站照舊用舊資料。
@@ -1022,12 +1022,108 @@ SOURCES = [  # id, 檔名, 函式, 多久查一次, 說明
 ]
 SOFT = {"rec_words", "kr_pheno", "hanabi", "matsuri", "fruit", "forecast", "outlook", "usj", "tw_events", "tw_climate", "tw_typhoon", "tw_fruit"}   # 不是網站的主要資料：連續失敗 10 天才報錯
 
+# ───────── 給發文和其他程式讀的兩個檔（每次執行最後重算，不另外抓網路） ─────────
+# feed.json：有新一回櫻花預測、新一期季節預報、今年觀測到開花或滿開，就多一則。照 id 不重複，新的在前，留 80 則。
+# calendar.json：各家預測什麼時候發表。pipeline/forecast_calendar.json 是人查好寫下來的，資料裡讀得到的「下一次發表」自動帶進來。
+SITE = "https://whentogoseason.com"
+CITY = {  # 氣象廳、日本気象株式会社用的地名：(本站網址代稱, 中文, 英文)。代稱空的＝本站沒有這個城市的頁
+    "札幌": ("sapporo", "札幌", "Sapporo"), "函館": ("hakodate", "函館", "Hakodate"), "青森": ("aomori", "青森", "Aomori"), "仙台": ("sendai", "仙台", "Sendai"),
+    "新潟": ("niigata", "新潟", "Niigata"), "東京": ("tokyo", "東京", "Tokyo"), "横浜": ("yokohama", "橫濱", "Yokohama"), "静岡": ("shizuoka", "靜岡", "Shizuoka"),
+    "長野": ("nagano", "長野", "Nagano"), "金沢": ("kanazawa", "金澤", "Kanazawa"), "名古屋": ("nagoya", "名古屋", "Nagoya"), "京都": ("kyoto", "京都", "Kyoto"),
+    "大阪": ("osaka", "大阪", "Osaka"), "奈良": ("nara", "奈良", "Nara"), "神戸": ("kobe", "神戶", "Kobe"), "和歌山": ("", "和歌山", "Wakayama"),
+    "広島": ("hiroshima", "廣島", "Hiroshima"), "高松": ("takamatsu", "高松", "Takamatsu"), "松山": ("matsuyama", "松山", "Matsuyama"), "高知": ("", "高知", "Kochi"),
+    "福岡": ("fukuoka", "福岡", "Fukuoka"), "熊本": ("kumamoto", "熊本", "Kumamoto"), "鹿児島": ("kagoshima", "鹿兒島", "Kagoshima"),
+}
+JMA_CREDIT = "出典：気象庁ホームページ「季節予報」（https://www.jma.go.jp/bosai/season/）を加工して作成"
+JMA_SAKURA = JMA + "/sakura/data/sakura_{}.html"
+
+def _pages(path):
+    return dict(zh=SITE + path, en=SITE + "/en" + path, ja=SITE + "/ja" + path)
+
+def feed_events(out):
+    """照現在的資料檔算出「現在成立的每一則」。同一回預測、同一期預報、同一地同一種觀測，id 永遠一樣。"""
+    rd = lambda fn: json.loads((out / fn).read_text(encoding="utf-8")) if (out / fn).exists() else {}
+    days = lambda a, b: (dt.date.fromisoformat(a) - dt.date.fromisoformat(b)).days
+    ev = []
+    fc = rd("forecast.json"); sk = fc.get("sakura") or {}; j = sk.get("jmc") or {}
+    if j.get("rows"):
+        pv = (j.get("prev") or {}).get("rows") or {}
+        cities = []
+        for n, r in j["rows"].items():
+            slug, zh, en = CITY.get(n, ("", n, n))
+            c = dict(ja=n, zh=zh, en=en, bloom=r["kaika"], full=r["mankai"], bloom_vs_normal=r.get("dk"), full_vs_normal=r.get("dm"),
+                     bloom_vs_prev=days(r["kaika"], pv[n]["kaika"]) if n in pv else None, full_vs_prev=days(r["mankai"], pv[n]["mankai"]) if n in pv else None)
+            if slug: c["pages"] = _pages(f"/sakura/{slug}/")
+            cities.append(c)
+        cities.sort(key=lambda c: (c["bloom"], c["ja"]))
+        ev.append(dict(id=f"sakura-forecast-jmc-{j['year']}-r{j['round']}", kind="sakura_forecast", date=j["date"], publisher=j.get("pub", "日本気象株式会社"),
+                       title=j.get("title", ""), year=j["year"], round=j["round"], next=j.get("next", ""), source=j.get("url", FC_JMC), use="numbers",
+                       credit=f"出處：日本気象株式会社 {j.get('url', FC_JMC)}", pages=_pages("/sakura/"), cities=cities))
+    for slug, o in (sk.get("others") or {}).items():      # 其他發表單位：只說「發表了」，不抄數字
+        if o.get("ok") and o.get("year") and o.get("year") == fc.get("season") and o.get("seen"):
+            ev.append(dict(id=f"sakura-forecast-{slug}-{o['year']}", kind="sakura_forecast_notice", date=o["seen"], publisher=o["pub"], title=o.get("title", ""),
+                           year=o["year"], source=o["url"], use="link", credit="", pages=_pages("/sakura/")))
+    ol = rd("outlook.json")
+    for k, name in (("p1m", "1か月予報"), ("p3m", "3か月予報")):
+        o = ol.get(k)
+        if not o or not o.get("report"): continue
+        terms = [dict(name=t.get("name", ""), temp={v["n"]: v["p"] for v in t.get("temp", {}).values()}, snow={v["n"]: v["p"] for v in t.get("snow", {}).values()}) for t in o.get("terms", [])]
+        ev.append(dict(id=f"jma-outlook-{k[1:]}-{o['report'][:10]}", kind=f"jma_outlook_{k[1:]}", date=o["report"][:10], time=o["report"], publisher="気象庁", title=name,
+                       headline=o.get("head", ""), period_start=o.get("start", ""), next=o.get("next", ""), source="https://www.jma.go.jp/bosai/season/", use="numbers", credit=JMA_CREDIT,
+                       p_order=["偏低或偏少", "接近平年", "偏高或偏多"], terms=terms, pages=dict(zh=SITE + "/snow/")))
+    ss = rd("season_sakura.json")
+    for kind, what in (("kaika", "bloom"), ("mankai", "full")):
+        d = ss.get(kind) or {}; y = d.get("year")
+        for n, v in (d.get("stations") or {}).items():
+            slug, zh, en = CITY.get(n, ("", "", ""))
+            if not slug or not v.get("obs") or not y: continue
+            md = lambda x: dt.date(y, x // 100, x % 100)
+            ev.append(dict(id=f"sakura-observed-{y}-{slug}-{what}", kind="sakura_observed", date=md(v["obs"]).isoformat(), publisher="気象庁", what=what, year=y,
+                           city=dict(ja=n, zh=zh, en=en), vs_normal=(md(v["obs"]) - md(v["avg"])).days if v.get("avg") else None, source=JMA_SAKURA.format(kind), use="numbers",
+                           credit=f"出處：気象庁ホームページ {JMA_SAKURA.format(kind)}", pages=_pages(f"/sakura/{slug}/")))
+    return ev
+
+def make_feed(out, today):
+    f = out / "feed.json"
+    old = json.loads(f.read_text(encoding="utf-8")) if f.exists() else {}
+    seen = {e["id"]: e for e in old.get("events", [])}
+    cur = []
+    for e in feed_events(out):
+        if e["id"] not in seen and (today - dt.date.fromisoformat(e["date"])).days > 45: continue      # 第一次看到就已經是很久以前的事：不當成新消息
+        e["seen"] = seen[e["id"]].get("seen", today.isoformat()) if e["id"] in seen else today.isoformat()
+        cur.append(e)
+    ids = {e["id"] for e in cur}
+    ev = sorted(cur + [e for e in old.get("events", []) if e["id"] not in ids], key=lambda e: (e["date"], e.get("seen", ""), e["id"]), reverse=True)[:80]
+    data = dict(note="每一則是一件新發表的預測或觀測。date＝發表單位的發表日（觀測就是觀測日），seen＝這裡第一次讀到的日子。use 是 numbers 的可以引用數字並照 credit 註明出處；是 link 的只能說發表了並附 source 連結。本站不做自己的預測。",
+                site=SITE, events=ev)
+    txt = json.dumps(data, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    if not f.exists() or f.read_text(encoding="utf-8") != txt: f.write_text(txt, encoding="utf-8")
+    return len(ev)
+
+def make_calendar(out, today):
+    base = json.loads((pathlib.Path(__file__).parent / "forecast_calendar.json").read_text(encoding="utf-8"))
+    rd = lambda fn: json.loads((out / fn).read_text(encoding="utf-8")) if (out / fn).exists() else {}
+    fc, ol = rd("forecast.json"), rd("outlook.json")
+    live = {"forecast.sakura.jmc.next": (((fc.get("sakura") or {}).get("jmc")) or {}).get("next", ""),
+            "outlook.p1m.next": (ol.get("p1m") or {}).get("next", ""), "outlook.p3m.next": (ol.get("p3m") or {}).get("next", "")}
+    items = []
+    for it in base["items"]:
+        it = dict(it); nx = live.get(it.pop("live_next", ""), "")
+        fut = sorted(d for d in it.get("known", []) if d >= today.isoformat())
+        it["next"] = nx if nx[:10] >= today.isoformat() else (fut[0] if fut else "")      # 發表單位公布過的下一次；空的＝還沒公布，看 expect
+        items.append(it)
+    data = dict(note=base["_note"], tz="Asia/Tokyo", items=items)
+    f = out / "calendar.json"; txt = json.dumps(data, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    if not f.exists() or f.read_text(encoding="utf-8") != txt: f.write_text(txt, encoding="utf-8")
+    return len(items)
+
 
 def main():
     global FIX
     a = sys.argv[1:]
     out = pathlib.Path(a[0]); out.mkdir(parents=True, exist_ok=True); (out / "history").mkdir(exist_ok=True)
     only = a[a.index("--only") + 1].split(",") if "--only" in a else None
+    watch = "--watch" in a      # 白天每小時的偵測：讀不到就當這一次沒看，不記失敗次數（失敗次數是照「天」算的，留給每天那一次）
     FIX = pathlib.Path(a[a.index("--fixtures") + 1]) if "--fixtures" in a else None
     today = dt.date.fromisoformat(a[a.index("--today") + 1]) if "--today" in a else (dt.datetime.utcnow() + dt.timedelta(hours=9)).date()
     sp = out / "status.json"
@@ -1053,10 +1149,16 @@ def main():
                 prev = h.read_text(encoding="utf-8").splitlines() if h.exists() else []
                 h.write_text("\n".join([x for x in prev if not x.startswith(today.isoformat())] + [line]) + "\n", encoding="utf-8")
         except Exception as e:
+            if watch:
+                print(sid, "這一次讀不到，略過：", type(e).__name__, e); continue
             s.update(ok=False, fails=s.get("fails", 0) + 1, error=f"{type(e).__name__}: {e}"[:300])
             if s["fails"] >= (10 if sid in SOFT else 3): bad += 1
         print(sid, "OK" if s["ok"] else "保留舊檔", s.get("count", ""), s.get("error", ""))
     sp.write_text(json.dumps(status, ensure_ascii=False, indent=1, sort_keys=True), encoding="utf-8")
+    try:      # 這兩個檔是從上面的資料算出來的；算不出來不影響資料本身
+        print("feed", make_feed(out, today), "calendar", make_calendar(out, today))
+    except Exception as e:
+        print("feed / calendar 沒有更新：", type(e).__name__, e)
     sys.exit(1 if bad else 0)
 
 
