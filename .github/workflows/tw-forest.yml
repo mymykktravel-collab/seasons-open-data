@@ -1,0 +1,31 @@
+# 每天台北時間 04:10 讀林業及自然保育署「台灣山林悠遊網」的開放資料（國家森林遊樂區、步道、園區公告），
+# 整理出台灣的楓紅、賞雪、雲海、日出、櫻花相關的官方說明和最新公告，寫進 data/auto/tw_forest.json。全程不用 AI。
+# 排在 daily-data（04:40）之前，網站清晨的重建就會讀到；存檔前先接上別人剛存的版本。
+name: tw-forest
+on:
+  schedule:
+    - cron: "10 20 * * *"
+  workflow_dispatch:
+  push:
+    branches: ["claude/**"]
+    paths: ["tw/**", ".github/workflows/tw-forest.yml"]
+permissions:
+  contents: write
+concurrency: tw-forest-${{ github.ref }}
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: 讀開放資料
+        run: python3 tw/forest.py data/auto
+      - name: 存檔
+        run: |
+          git config user.name "data-bot"
+          git config user.email "data-bot@users.noreply.github.com"
+          git add data/auto/tw_forest.json 2>/dev/null || exit 0
+          git diff --cached --quiet && exit 0
+          git commit -q -m "tw forest: $(date -u +%F)"
+          for i in 1 2 3; do git pull -q --rebase origin "${GITHUB_REF_NAME}" && git push -q origin "HEAD:${GITHUB_REF_NAME}" && exit 0; sleep 5; done
+          exit 1
