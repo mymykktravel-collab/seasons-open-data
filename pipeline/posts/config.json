@@ -3,7 +3,7 @@
  "price_days": 14,
  "product_days": 45,
  "allow": { "sakura-forecast-jmc-2027-r1": "2026-12-25" },
- "hold": ["jma-outlook-1m-2026-12-24", "jma-outlook-3m-2026-12-22"],
+ "hold": ["jma-outlook-3m-2026-12-22"],
  "obs_cities": ["東京", "京都", "大阪", "福岡", "札幌"],
  "accounts": {
   "ns": { "lang": "zh", "utm": "niceshot1997", "v": 0, "cid": "26615", "aid": "132841" },
