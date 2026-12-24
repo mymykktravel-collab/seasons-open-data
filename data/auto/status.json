@@ -1,4 +1,40 @@
 {
+ "fc_koyo": {
+  "cadence": "8 到 12 月每天查",
+  "changed": "2026-12-24",
+  "checked": "2026-12-24",
+  "count": 14,
+  "desc": "日本気象株式会社的楓葉、銀杏見頃預測（新聞稿主表的城市）",
+  "error": "",
+  "fails": 0,
+  "file": "forecast_koyo.json",
+  "ok": true,
+  "sha": "babf2aa99da4"
+ },
+ "fc_kr": {
+  "cadence": "2、3、9、10 月每天查",
+  "changed": "2026-12-24",
+  "checked": "2026-12-24",
+  "count": 0,
+  "desc": "韓國山林廳的春花滿開預測和楓葉盛期預測（政策簡報的新聞稿文字）",
+  "error": "",
+  "fails": 0,
+  "file": "forecast_kr.json",
+  "ok": true,
+  "sha": "18e6476e7456"
+ },
+ "fc_wni": {
+  "cadence": "1 到 4 月、9 到 11 月每天查",
+  "changed": "2026-12-24",
+  "checked": "2026-12-24",
+  "count": 0,
+  "desc": "Weathernews 的櫻花開花預測（每一回新聞列出的名所）和紅葉見頃預測",
+  "error": "",
+  "fails": 0,
+  "file": "forecast_wni.json",
+  "ok": true,
+  "sha": "18e6476e7456"
+ },
  "forecast": {
   "cadence": "每天查，花季前每幾週發表一回",
   "changed": "2026-12-24",
@@ -99,13 +135,13 @@
   "cadence": "每天查，1 個月預報每週四、3 個月預報每月發表",
   "changed": "2026-12-24",
   "checked": "2026-12-24",
-  "count": 14,
+  "count": 21,
   "desc": "氣象廳季節預報：氣溫和日本海側降雪量偏少、接近平年、偏多的機率",
   "error": "",
   "fails": 0,
   "file": "outlook.json",
   "ok": true,
-  "sha": "7d8e2d50c4ea"
+  "sha": "c949bf45580c"
  },
  "pheno": {
   "cadence": "每天查，氣象廳每年更新一次",
