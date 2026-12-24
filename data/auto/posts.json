@@ -2,6 +2,48 @@
  "note": "季節預測文的成品：各帳號的雲端發文程式每 5 分鐘讀這個檔，沒發過的就發。until 是最晚發到哪一天（日本時間）。",
  "posts": [
   {
+   "id": "jma-outlook-1m-2026-12-24",
+   "acct": "ns",
+   "until": "2026-12-27",
+   "name": "氣象廳 1 個月降雪預報 12/24",
+   "main": "日本氣象廳 1 個月預報 12/24 發表\n\n北海道和東北的日本海側 12/26 到 1/25\n降雪偏多 50%\n接近平年 30%\n降雪偏少 20%\n\n前半段雪量可能比平年多很多\n\n想去滑雪還沒選日期的 用「四季旅遊哪天去」選雪場 馬上看哪幾天雪況最好 連結在留言\n\n下一次 12/31 更新\n有人這段時間要去北海道嗎？",
+   "comment": "查各雪場幾月去最好 現在積雪多少\nhttps://whentogoseason.com/snow/?utm_source=threads&utm_medium=social&utm_campaign=forecast&utm_content=niceshot1997\n\n蕭貪優惠碼大全\nhttps://verifiedpromoday.com/t/ns/\n\n札幌國際滑雪場玩雪一日遊 每人 1700 多元 4 天前可免費取消\nhttps://www.kkday.com/zh-tw/product/152445?cid=26615",
+   "url": "https://www.kkday.com/zh-tw/product/152445",
+   "images": [
+    "https://raw.githubusercontent.com/mymykktravel-collab/seasons-open-data/main/data/posts/jma-outlook-1m-2026-12-24/zh.jpg",
+    "https://raw.githubusercontent.com/mymykktravel-collab/seasons-open-data/main/pipeline/posts/assets/site-snow-zh.jpg"
+   ],
+   "tag": "日本滑雪"
+  },
+  {
+   "id": "jma-outlook-1m-2026-12-24",
+   "acct": "nj",
+   "until": "2026-12-27",
+   "name": "氣象廳 1 個月降雪預報 12/24",
+   "main": "日本氣象廳 1 個月預報 12/24 發表\n\n北海道和東北的日本海側 12/26 到 1/25\n降雪偏多 50%\n接近平年 30%\n降雪偏少 20%\n\n前半段雪量可能比平年多很多\n\n雪票和機票還沒訂的 用「四季旅遊哪天去」選雪場和日期 先看往年雪況和現在積雪 連結在留言\n\n下一次 12/31 更新\n今年冬天你們要去哪裡看雪？",
+   "comment": "查各雪場幾月去最好 現在積雪多少\nhttps://whentogoseason.com/snow/?utm_source=threads&utm_medium=social&utm_campaign=forecast&utm_content=njtravel20\n\n蕭貪優惠碼大全\nhttps://verifiedpromoday.com/t/nj/\n\n札幌國際滑雪場玩雪一日遊 每人 1700 多元 4 天前可免費取消\nhttps://www.kkday.com/zh-tw/product/152445?cid=28634",
+   "url": "https://www.kkday.com/zh-tw/product/152445",
+   "images": [
+    "https://raw.githubusercontent.com/mymykktravel-collab/seasons-open-data/main/data/posts/jma-outlook-1m-2026-12-24/zh.jpg",
+    "https://raw.githubusercontent.com/mymykktravel-collab/seasons-open-data/main/pipeline/posts/assets/site-snow-zh.jpg"
+   ],
+   "tag": "日本滑雪"
+  },
+  {
+   "id": "jma-outlook-1m-2026-12-24",
+   "acct": "w168",
+   "until": "2026-12-27",
+   "name": "氣象廳 1 個月降雪預報 12/24",
+   "main": "日本氣象廳 1 個月預報 12/24 發表\n\n北海道和東北的日本海側 12/26 到 1/25\n降雪偏多 50%\n接近平年 30%\n降雪偏少 20%\n\n前半段雪量可能比平年多很多\n\n怕去了沒雪的 到「四季旅遊哪天去」點雪場 往年雪況 現在積雪 連假一次看完 連結在留言\n\n下一次 12/31 更新\n今年滑雪打算去哪個雪場？",
+   "comment": "查各雪場幾月去最好 現在積雪多少\nhttps://whentogoseason.com/snow/?utm_source=threads&utm_medium=social&utm_campaign=forecast&utm_content=w168178888\n\n蕭貪優惠碼大全\nhttps://verifiedpromoday.com/t/w168/\n\n札幌國際滑雪場玩雪一日遊 每人 1700 多元 4 天前可免費取消\nhttps://www.kkday.com/zh-tw/product/152445?cid=26588",
+   "url": "https://www.kkday.com/zh-tw/product/152445",
+   "images": [
+    "https://raw.githubusercontent.com/mymykktravel-collab/seasons-open-data/main/data/posts/jma-outlook-1m-2026-12-24/zh.jpg",
+    "https://raw.githubusercontent.com/mymykktravel-collab/seasons-open-data/main/pipeline/posts/assets/site-snow-zh.jpg"
+   ],
+   "tag": "日本滑雪"
+  },
+  {
    "id": "sakura-forecast-jmc-2027-r1",
    "acct": "ns",
    "until": "2026-12-25",
