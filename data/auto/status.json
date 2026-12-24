@@ -177,7 +177,7 @@
   "fails": 0,
   "file": "rec_words.json",
   "ok": true,
-  "sha": "21304582a25a"
+  "sha": "153fb40c5ab8"
  },
  "season": {
   "cadence": "每天查，花季期間每天有新觀測",
@@ -195,13 +195,13 @@
   "cadence": "每天查，氣象廳每小時更新",
   "changed": "2026-12-24",
   "checked": "2026-12-24",
-  "count": 103,
+  "count": 107,
   "desc": "全日本現在積雪深度與平年比",
   "error": "",
   "fails": 0,
   "file": "snow_now.json",
   "ok": true,
-  "sha": "c84442df6eb6"
+  "sha": "a0d1a5744e06"
  },
  "tw_climate": {
   "cadence": "每天查，平均值約十年換一次",
