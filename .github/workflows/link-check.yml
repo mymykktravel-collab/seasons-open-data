@@ -1,0 +1,31 @@
+# 每天台北時間 03:10 把網站頁面上的官方網站、資料來源連結一個一個連連看（清單由網站建站時寫出）。全程不用 AI。
+# 結果寫進 data/auto/link_check.json；網站每天清晨的重建會讀到，確定連不上的連結先拿掉、只留文字，連得上了自己恢復。
+# 時間刻意和 daily-data（04:40）、forecast-watch（08:50 起）錯開，存檔前先接上別人剛存的版本。
+name: link-check
+on:
+  schedule:
+    - cron: "10 19 * * *"
+  workflow_dispatch:
+  push:
+    branches: ["claude/**"]
+    paths: ["linkcheck/**", ".github/workflows/link-check.yml"]
+permissions:
+  contents: write
+concurrency: link-check-${{ github.ref }}
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: 檢查連結
+        run: python3 linkcheck/links.py data/auto
+      - name: 存檔
+        run: |
+          git config user.name "data-bot"
+          git config user.email "data-bot@users.noreply.github.com"
+          git add data/auto/link_check.json
+          git diff --cached --quiet && exit 0
+          git commit -q -m "links: $(date -u +%F)"
+          for i in 1 2 3; do git pull -q --rebase origin "${GITHUB_REF_NAME}" && git push -q origin "HEAD:${GITHUB_REF_NAME}" && exit 0; sleep 5; done
+          exit 1
